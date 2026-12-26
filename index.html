@@ -1444,8 +1444,9 @@
       <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5;">
         Background check found you are not in the Telegram channel. Join first to unlock the app.
       </p>
-      <button class="btn btn-orange" style="margin-bottom:8px;" onclick="openGuardChannel()">Join Channel</button>
-      <button class="btn btn-mint" onclick="recheckChannelMembership()">I Have Joined — Verify</button>
+      <button class="btn btn-orange" style="margin-bottom:8px;" onclick="openGuardChannel()">Join Main Channel</button>
+      <button class="btn btn-orange" style="margin-bottom:8px;background:#2563eb;" onclick="window.open('https://t.me/shouryatricks','_blank')">Join @shouryatricks</button>
+      <button class="btn btn-mint" onclick="recheckChannelMembership()">I Have Joined Both — Verify</button>
     </div>
   </div>
 
@@ -1539,6 +1540,64 @@
     const KEY = 'rewarddrop_design2_v4';
     const todayISO = () => new Date().toISOString().slice(0, 10);
     const dayGap = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+
+    // Backend route: implement this endpoint in your Worker/API. It must verify Telegram initData
+    // and call getChatMember for BOTH required channels: the existing main channel + @shouryatricks.
+    const CHANNEL_VERIFY_API = window.CHANNEL_VERIFY_API || '/api/channel/verify';
+    let channelCheckInProgress = false;
+
+    async function verifyRequiredChannels(action = 'login') {
+      if (channelCheckInProgress) return false;
+      const tg = window.Telegram && window.Telegram.WebApp;
+      const initData = tg && tg.initData ? tg.initData : '';
+      const uid = syncTelegramUidFromEnv();
+      if (!uid || !initData) {
+        state.botVerifiedChannel = false;
+        state.tgJoined = false;
+        save();
+        showChannelGuard();
+        toast('Open this app from Telegram to verify channel membership.', true);
+        return false;
+      }
+      channelCheckInProgress = true;
+      try {
+        const response = await fetch(CHANNEL_VERIFY_API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ initData, userId: uid, action, channels: [state.channelUrl, 'https://t.me/shouryatricks'] })
+        });
+        const result = await response.json().catch(() => ({}));
+        const joined = response.ok && result.ok === true && result.joined === true;
+        state.botVerifiedChannel = joined;
+        state.tgJoined = joined;
+        save();
+        if (!joined) {
+          showChannelGuard();
+          return false;
+        }
+        hideChannelGuard();
+        return true;
+      } catch (err) {
+        state.botVerifiedChannel = false;
+        state.tgJoined = false;
+        save();
+        showChannelGuard();
+        toast('Channel verification unavailable. Please try again.', true);
+        return false;
+      } finally {
+        channelCheckInProgress = false;
+      }
+    }
+
+    function showChannelGuard() {
+      const modal = document.getElementById('channel-guard-modal');
+      if (modal) { modal.style.display = 'flex'; modal.classList.add('open'); }
+    }
+    function hideChannelGuard() {
+      const modal = document.getElementById('channel-guard-modal');
+      if (modal) { modal.classList.remove('open'); modal.style.display = 'none'; }
+    }
 
     const urlParamsInit = new URLSearchParams(window.location.search);
     const urlUidInit = (urlParamsInit.get('uid') || '').trim();
@@ -1766,11 +1825,8 @@
 
     async function initDeviceLockCheck() {
       const uid = syncTelegramUidFromEnv();
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('tg_verified') === '1') {
-        state.botVerifiedChannel = true;
-        state.tgJoined = true;
-      }
+      state.botVerifiedChannel = false;
+      state.tgJoined = false;
       const ip = await fetchClientIp();
       state.lockedIp = ip;
 
@@ -1803,43 +1859,21 @@
       checkBackgroundChannelGuard();
     }
 
-    function checkBackgroundChannelGuard() {
-      const params = new URLSearchParams(window.location.search);
-      const tgFlag = params.get('tg_joined');
-      if (tgFlag === '0') {
-        state.botVerifiedChannel = false;
-        save();
-      } else if (tgFlag === '1') {
-        state.botVerifiedChannel = true;
-        save();
-      }
-
-      const modal = document.getElementById('channel-guard-modal');
-      if (!modal) return;
-      if (state.deviceVerified && !state.botVerifiedChannel) {
-        modal.style.display = 'flex';
-        modal.classList.add('open');
-      } else {
-        modal.classList.remove('open');
-        modal.style.display = 'none';
-      }
+    async function checkBackgroundChannelGuard() {
+      if (!state.deviceVerified) return;
+      await verifyRequiredChannels('login');
     }
 
     function openGuardChannel() {
-      window.open(state.channelUrl || 'https://t.me/YourChannel', '_blank');
+      window.open(state.channelUrl || 'https://t.me/ABMloots', '_blank');
     }
 
-    function recheckChannelMembership() {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('tg_joined') === '0') {
-        return toast('Still not joined in Telegram bot!', true);
-      }
-      state.botVerifiedChannel = true;
-      state.tgJoined = true;
-      save();
-      checkBackgroundChannelGuard();
-      render();
-      toast('Channel verified! App unlocked.');
+    async function recheckChannelMembership() {
+      showLoader('Verifying both channels...');
+      const ok = await verifyRequiredChannels('manual_recheck');
+      hideLoader();
+      if (ok) { render(); toast('Both channels verified! App unlocked.'); }
+      else toast('Please join both channels, then verify again.', true);
     }
 
     async function verifyDeviceAndEnter() {
@@ -2101,7 +2135,8 @@
       `;
     }
 
-    function claimCheckIn() {
+    async function claimCheckIn() {
+      if (!(await verifyRequiredChannels('checkin'))) return;
       showLoader('Claiming daily reward...');
       setTimeout(() => hideLoader(), 550);
       if (state.lastCheckIn === todayISO()) return;
@@ -2133,7 +2168,8 @@
       clearGiftErr();
       document.getElementById('gift-modal').classList.remove('open');
     }
-    function redeemGift() {
+    async function redeemGift() {
+      if (!(await verifyRequiredChannels('gift_code_claim'))) return;
       const inputEl = document.getElementById('gift-input');
       const code = (inputEl ? inputEl.value : '').trim().toUpperCase();
       clearGiftErr();
@@ -2212,7 +2248,8 @@
       save();
     }
 
-    function submitWithdraw() {
+    async function submitWithdraw() {
+      if (!(await verifyRequiredChannels('withdrawal'))) return;
       showLoader('Submitting gift card request...');
       setTimeout(() => hideLoader(), 650);
       const amount = Number(state.selectedWithdraw);
