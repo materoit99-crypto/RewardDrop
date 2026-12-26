@@ -2,233 +2,2547 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RewardDrop — Verify & Launch</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RewardDrop — Playful Fintech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #08121c;
-      --card: #0f2030;
-      --text: #eaf6f2;
-      --muted: #98b4c4;
-      --mint: #18a57d;
-      --mint-soft: rgba(24, 165, 125, 0.16);
-      --amber: #f59e0b;
-      --border: rgba(255, 255, 255, 0.1);
+      --bg: #eef7f4;
+      --ink: #22302d;
+      --muted: #647772;
+      --teal: #18a57d;
+      --teal-dark: #0e7c5d;
+      --orange: #f59e0b;
+      --orange-deep: #d97706;
+      --card: #ffffff;
+      --border: #d9eae4;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
     body {
+      background: linear-gradient(180deg, #e7f5f0 0%, #f5fbf9 55%, #eef7f4 100%);
+      color: var(--ink);
       min-height: 100vh;
-      background: radial-gradient(circle at top, #132b40 0%, var(--bg) 65%);
-      color: var(--text);
-      display: grid;
-      place-items: center;
+      padding-bottom: 92px;
+    }
+
+    .app {
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 12px 14px 24px;
+    }
+
+    /* One-Time Startup Gate (Dark Navy Secure Check Theme) */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: radial-gradient(circle at 50% 18%, #10243a 0%, #07111c 62%, #050c14 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 18px;
     }
-    .card {
+    .gate-overlay.hidden { display: none; }
+
+    .gate-card {
       width: 100%;
-      max-width: 420px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      max-width: 388px;
+      background: #0b1622;
+      border: 1.5px solid rgba(56, 189, 248, 0.22);
+      border-radius: 26px;
+      padding: 22px 20px;
+      text-align: center;
+      color: #e6f2f8;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55);
     }
-    .top-row {
+
+    .gate-top {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 18px;
+      justify-content: space-between;
+      margin-bottom: 14px;
     }
-    .tag {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--muted);
+    .gate-tag {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      color: #7dd3fc;
       text-transform: uppercase;
     }
-    .badge {
+    .gate-secure-pill {
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
+      letter-spacing: 0.5px;
       color: #6ee7b7;
-      background: var(--mint-soft);
-      border: 1px solid rgba(110, 231, 183, 0.25);
-      padding: 6px 12px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(110, 231, 183, 0.28);
       border-radius: 999px;
+      padding: 5px 12px;
     }
-    .verify-ring-wrap {
+
+    .gate-ring-wrap {
       position: relative;
-      width: 104px;
-      height: 104px;
-      margin: 10px auto 16px;
+      width: 114px;
+      height: 114px;
+      margin: 4px auto 16px;
       display: grid;
       place-items: center;
     }
-    .verify-ring-spin {
+    .gate-ring-track {
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      border: 6px solid rgba(255, 255, 255, 0.12);
-      border-top-color: var(--mint);
-      border-right-color: var(--amber);
-      animation: rd-spin 1s linear infinite;
+      border: 6px solid rgba(30, 64, 105, 0.65);
     }
-    .verify-ring-core {
-      width: 68px;
-      height: 68px;
+    .gate-ring-spin {
+      position: absolute;
+      inset: 0;
       border-radius: 50%;
-      background: rgba(24, 165, 125, 0.14);
-      border: 2px solid rgba(24, 165, 125, 0.45);
+      border: 6px solid transparent;
+      border-top-color: #38bdf8;
+      border-right-color: var(--teal);
+      animation: rd-spin 1.05s linear infinite;
+    }
+    .gate-ring-core {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #1d3954, #0d1c2b);
+      border: 2px solid rgba(125, 211, 252, 0.35);
       display: grid;
       place-items: center;
+      box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.2);
+    }
+
+    .gate-card h2 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 23px;
+      color: #f1f5f9;
+      margin: 4px 0 6px;
+    }
+
+    .gate-card p {
+      font-size: 12.5px;
+      color: #94a3b8;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .gate-rows {
+      background: rgba(15, 29, 45, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 18px;
+      padding: 6px 14px;
+      margin-bottom: 16px;
+    }
+
+    .gate-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 0;
+      padding: 11px 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 0;
+    }
+    .gate-row:last-child { border-bottom: none; }
+    .gate-row-label { color: #94a3b8; }
+    .gate-val-ok { color: #38bdf8; font-weight: 800; }
+    .gate-val-wait { color: #fbbf24; font-weight: 800; }
+    .gate-val-err { color: #f87171; font-weight: 800; }
+
+    .pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .pill.ok { background: #dcfce7; color: #15803d; }
+    .pill.wait { background: #fef3c7; color: #b45309; }
+    .pill.err { background: #fee2e2; color: #b91c1c; }
+
+    /* Top Mascot Header */
+    .top-mascots {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 6px 6px 0;
+      margin-bottom: -14px;
+      z-index: 2;
+    }
+
+    .brand-center {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 25px;
+      font-weight: 700;
+      color: #1f2e2b;
+      padding-bottom: 18px;
+      letter-spacing: -0.3px;
+    }
+
+    /* Hero Balance Card */
+    .hero-balance {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      padding: 24px 18px 20px;
+      background: linear-gradient(145deg, #43c69e 0%, #1ca17b 55%, #127d62 100%);
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 14px 30px rgba(24, 165, 125, 0.28);
+      margin-bottom: 14px;
+    }
+
+    .hero-label {
+      font-size: 14px;
+      font-weight: 700;
+      opacity: 0.96;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-val {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 44px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 4px 0 10px;
+      position: relative;
+      z-index: 2;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+    }
+
+    .hero-min {
+      display: inline-block;
+      background: rgba(14, 92, 69, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      position: relative;
+      z-index: 2;
+    }
+
+    .float-coin {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      filter: drop-shadow(0 5px 8px rgba(0,0,0,0.18));
+    }
+
+    /* Zig-Zag Streak Map */
+    .streak-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 16px 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(15, 41, 34, 0.05);
+    }
+
+    .zigzag-wrap {
+      position: relative;
+      height: 108px;
+      margin-bottom: 10px;
+    }
+
+    .zigzag-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .day-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .day-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #465a55;
+      white-space: nowrap;
+    }
+
+    .circle-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      background: #dbe3e0;
+      color: #5b6e69;
+      border: 2.5px solid #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    }
+
+    .day-dot.done .circle-badge {
+      background: #22b584;
+      color: #fff;
+    }
+
+    .day-dot.active .circle-badge {
+      width: 48px;
+      height: 48px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 15px;
+      background: radial-gradient(circle at 30% 30%, #fde047, #f59e0b);
+      color: #5c2d00;
+      border: 3px solid #fff3c4;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+    }
+
+    .claim-tag {
+      font-size: 9.5px;
+      font-weight: 900;
+      color: #d97706;
+      letter-spacing: 0.3px;
+      text-align: center;
+      line-height: 1.05;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-orange {
+      background: linear-gradient(180deg, #fbb936 0%, #f29913 100%);
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.18);
+      box-shadow: 0 8px 18px rgba(242, 153, 19, 0.32);
+    }
+
+    .btn-mint {
+      background: linear-gradient(180deg, #25b988 0%, #118c65 100%);
+      color: #fff;
+    }
+
+    .btn-soft {
+      background: #edf7f3;
+      color: var(--ink);
+      border: 1.5px solid #cde4dc;
+    }
+
+    /* Ticket Cut-Out Gift Code Card */
+    .ticket-card {
+      position: relative;
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(15, 41, 34, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .ticket-card::before,
+    .ticket-card::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #eef7f4;
+      border: 1.5px solid var(--border);
+    }
+    .ticket-card::before { left: -10px; }
+    .ticket-card::after { right: -10px; }
+
+    .ticket-divider {
+      width: 1px;
+      height: 46px;
+      border-left: 2px dashed #cfe3dc;
+    }
+
+    .ticket-box-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      border: 1.5px solid #c9e6dc;
+      background: #eefaf5;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Refer & Earn Card on Home */
+    .refer-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 15px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(15, 41, 34, 0.05);
+    }
+
+    .refer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .refer-top h3 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 16px;
+      margin-bottom: 2px;
+    }
+    .refer-top .big-earn {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    .refer-top p {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .chip-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .chip-btn {
+      background: #f3faf7;
+      border: 1.5px solid #d4e8e1;
+      border-radius: 999px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    /* Generic Section Card */
+    .card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(15, 41, 34, 0.05);
+    }
+
+    .refer-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .refer-head-row h3 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 19px;
+      margin: 0;
+    }
+
+    .rate-pill {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .link-copy-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f4faf7;
+      border: 1.5px solid #d3e7e0;
+      border-radius: 14px;
+      padding: 7px 8px 7px 12px;
+      margin-bottom: 10px;
+    }
+
+    .link-copy-box input {
+      border: none;
+      background: transparent;
+      padding: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--teal-dark);
+      width: 100%;
+      outline: none;
+    }
+
+    .field { margin-bottom: 11px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .input {
+      width: 100%;
+      border: 1.5px solid #d3e7e0;
+      border-radius: 13px;
+      padding: 11px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      outline: none;
+      background: #fbfefd;
+    }
+    .input:focus { border-color: var(--teal); }
+    .input[readonly].locked-id {
+      background: #eef5f2;
+      color: #465a55;
+      cursor: not-allowed;
+      font-weight: 800;
+    }
+
+    /* 4 Fixed Withdrawal Options (20 / 25 / 30 / 50) */
+    .tier-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tier-btn {
+      border: 1.5px solid #d3e7e0;
+      background: #f4faf7;
+      border-radius: 13px;
+      padding: 11px 4px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 15px;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .tier-btn.active {
+      background: #fef3c7;
+      border-color: var(--orange);
+      color: #92400e;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+    }
+
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #eef5f2;
+      font-size: 12px;
+      gap: 8px;
+    }
+    .row-item:last-child { border-bottom: none; }
+
+    .order-id-small {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-top: 2px;
+      letter-spacing: 0.2px;
+    }
+
+    .voucher-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ecfdf5;
+      border: 1.5px solid #a7f3d0;
+      color: #065f46;
+      border-radius: 10px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+
+    .copy-icon-btn {
+      border: none;
+      background: #d1fae5;
+      color: #065f46;
+      border-radius: 7px;
+      padding: 3px 6px;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .code-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1.5px solid #dcebe5;
+      background: #f7fbf9;
+      border-radius: 14px;
+      margin-bottom: 8px;
+    }
+    .code-row:last-child { margin-bottom: 0; }
+
+    .code-meta strong {
+      font-size: 13px;
+      color: var(--ink);
+      letter-spacing: 0.3px;
+    }
+    .code-meta small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .code-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .trash-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1.5px solid #fecaca;
+      background: #fee2e2;
+      color: #b91c1c;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .trash-btn:active { transform: scale(0.94); }
+
+    .stats-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .stat-box {
+      background: #f4faf7;
+      border: 1.5px solid #d5e9e2;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .stat-box small {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .stat-box strong {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 18px;
+      color: var(--ink);
+    }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Bottom Nav - Theme-Matched Mint & White Pill Dock */
+    .bottom-nav {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 416px;
+      background: #ffffff;
+      border: 1.5px solid #cde4dc;
+      border-radius: 22px;
+      padding: 6px;
+      box-shadow: 0 12px 28px rgba(24, 165, 125, 0.16);
+      z-index: 60;
+    }
+    .nav-grid {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .nav-grid .nav-btn {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .nav-btn {
+      position: relative;
+      background: transparent;
+      border: none;
+      border-radius: 16px;
+      padding: 9px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #5c756f;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .nav-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      flex-shrink: 0;
+    }
+    .nav-btn span {
+      display: none;
+    }
+    .nav-btn.active {
+      background: linear-gradient(135deg, #25b988 0%, #118c65 100%);
+      color: #ffffff;
+      padding: 9px 10px;
+      box-shadow: 0 4px 12px rgba(24, 165, 125, 0.28);
+    }
+    .nav-btn.active span {
+      display: inline;
+    }
+
+    /* Claim Congratulations Popup Card */
+    .claim-popup-card {
+      position: relative;
+      overflow: hidden;
+      text-align: center;
+      border: 2px solid #fde68a;
+      background: linear-gradient(180deg, #fffdf5 0%, #ffffff 42%);
+      box-shadow: 0 22px 48px rgba(15, 41, 34, 0.25);
+    }
+    .claim-trophy {
+      width: 62px;
+      height: 62px;
+      margin: 0 auto 10px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 20px rgba(217, 119, 6, 0.28);
+    }
+    .claim-tag-pill {
+      display: inline-block;
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .claim-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 24px;
+      color: #182b27;
+      margin-bottom: 6px;
+    }
+    .claim-amount-box {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      background: #ecfdf5;
+      border: 1.5px solid #a7f3d0;
+      color: #0e7c5d;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 34px;
+      padding: 6px 18px;
+      border-radius: 18px;
+      margin-bottom: 10px;
+    }
+    .claim-plus {
+      font-size: 24px;
+      margin-right: 2px;
+    }
+    .claim-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 600;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    /* Draggable Floating Bubble Buttons (Support & Leaderboard) */
+    .fab-float {
+      position: fixed;
+      z-index: 95;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      box-shadow: 0 8px 20px rgba(15, 41, 34, 0.22);
+      transition: transform 0.15s ease;
+    }
+    .fab-float:active {
+      cursor: grabbing;
+      transform: scale(0.93);
+    }
+
+    .fab-event {
+      right: 14px;
+      bottom: 196px;
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      color: #ffffff;
+    }
+    .event-timer-box {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      border: 1.5px solid #fed7aa;
+      color: #c2410c;
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .event-timer-box strong {
+      display: block;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 18px;
+      color: #9a3412;
+      margin-top: 2px;
+    }
+    .prize-pill {
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .adm-prize-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .adm-prize-grid input {
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .fab-leaderboard {
+      right: 14px;
+      bottom: 140px;
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+      color: #ffffff;
+    }
+    .fab-support {
+      right: 14px;
+      bottom: 84px;
+      background: linear-gradient(135deg, #25b988 0%, #0e7c5d 100%);
+      color: #ffffff;
+    }
+    .fab-label {
+      position: absolute;
+      right: 54px;
+      background: #182b27;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+
+    /* Claim Success Popup Styling */
+    .success-badge {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: #dcfce7;
+      color: #15803d;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 10px;
       font-size: 28px;
+    }
+    .success-amt {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 32px;
+      color: #0e7c5d;
+      margin: 4px 0 6px;
+    }
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #f4faf7;
+      border: 1px solid #dcebe5;
+      margin-bottom: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .lb-rank {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #e2f5ee;
+      color: #0e7c5d;
+      font-size: 11px;
+      font-weight: 800;
+      margin-right: 8px;
+    }
+    .lb-row.top1 .lb-rank { background: #fef3c7; color: #b45309; }
+
+    /* Modal & Toast */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 41, 34, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 150;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 350px;
+      background: #fff;
+      border-radius: 22px;
+      padding: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #182b27;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      transition: transform 0.25s ease;
+      z-index: 300;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.err { background: #dc2626; }
+
+    /* RewardDrop Branded Glass Blend Loader */
+    .app-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(231, 246, 241, 0.52);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    .app-loader.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-logo-wrap {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+    }
+    .loader-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 4px solid #d1eae1;
+      border-top-color: #18a57d;
+      border-right-color: #f59e0b;
+      animation: rd-spin 1s linear infinite;
+    }
+    .loader-mascot {
+      animation: rd-bounce 1.2s ease-in-out infinite;
+      filter: drop-shadow(0 8px 14px rgba(24, 165, 125, 0.18));
+    }
+    .loader-brand {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      color: #1f2e2b;
+      letter-spacing: -0.3px;
+      margin-bottom: 6px;
+    }
+    .loader-text {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #5c756f;
+      margin-bottom: 16px;
+    }
+    .loader-bar {
+      width: 180px;
+      height: 7px;
+      background: #dceee7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .loader-bar-fill {
+      width: 45%;
+      height: 100%;
+      background: linear-gradient(90deg, #18a57d 0%, #f59e0b 100%);
+      border-radius: 999px;
+      animation: rd-slide 1.15s ease-in-out infinite;
     }
     @keyframes rd-spin {
       to { transform: rotate(360deg); }
     }
-    h1 { text-align: center; font-size: 20px; margin-bottom: 6px; }
-    .sub { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
-    .rows {
-      background: rgba(0, 0, 0, 0.22);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px 14px;
-      display: grid;
-      gap: 10px;
-      margin-bottom: 16px;
-      font-size: 13px;
+    @keyframes rd-bounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.04); }
     }
-    .row { display: flex; justify-content: space-between; gap: 10px; }
-    .row span:first-child { color: var(--muted); }
-    .ok { color: #6ee7b7; font-weight: 600; }
-    .warn { color: var(--amber); font-weight: 600; }
-    .ref-box { display: grid; gap: 8px; }
-    input, button {
-      width: 100%;
-      border-radius: 12px;
-      padding: 11px 12px;
-      font-size: 13px;
-      border: 1px solid var(--border);
+    @keyframes rd-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
     }
-    input { background: #091521; color: var(--text); }
-    button {
-      background: linear-gradient(135deg, var(--mint), #0f766e);
-      color: #fff;
-      font-weight: 700;
-      cursor: pointer;
-      border: none;
-    }
-    .hidden { display: none; }
+
   </style>
 </head>
 <body>
-  <main class="card">
-    <div class="top-row">
-      <span class="tag">Device Security Check</span>
-      <span class="badge" id="ui-badge">SECURE CHECK</span>
-    </div>
 
-    <div class="verify-ring-wrap" id="ui-ring">
-      <div class="verify-ring-spin"></div>
-      <div class="verify-ring-core">🛡️</div>
+  <!-- Branded RewardDrop Loading Screen -->
+  <div id="app-loader" class="app-loader" aria-live="polite">
+    <div class="loader-logo-wrap">
+      <div class="loader-ring"></div>
+      <svg class="loader-mascot" width="54" height="54" viewBox="0 0 80 76" fill="none">
+        <rect x="16" y="24" width="44" height="44" rx="11" fill="#f7b23b" stroke="#5b3414" stroke-width="2.5"/>
+        <rect x="12" y="19" width="52" height="12" rx="5" fill="#fbbf24" stroke="#5b3414" stroke-width="2.5"/>
+        <path d="M35 19H45V68H35V19Z" fill="#ef4444" stroke="#5b3414" stroke-width="2"/>
+        <path d="M40 19C32 10 23 12 27 19H40ZM40 19C48 10 57 12 53 19H40Z" fill="#f87171" stroke="#5b3414" stroke-width="2"/>
+        <circle cx="30" cy="46" r="2.8" fill="#2c1d12"/>
+        <circle cx="50" cy="46" r="2.8" fill="#2c1d12"/>
+        <path d="M36 51C38 54 42 54 44 51" stroke="#2c1d12" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
     </div>
+    <div class="loader-brand">RewardDrop</div>
+    <div class="loader-text" id="loader-text">Loading rewards &amp; wallet...</div>
+    <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  </div>
 
-    <h1 id="ui-title">Verifying Device & IP</h1>
-    <p class="sub" id="ui-sub">Checking Telegram channel status & syncing your Telegram ID...</p>
+  <div id="toast" class="toast">Done!</div>
 
-    <div class="rows">
-      <div class="row"><span>Telegram ID</span><span id="ui-uid" class="warn">Checking...</span></div>
-      <div class="row"><span>Channel (@confirmloots)</span><span id="ui-channel" class="warn">Checking...</span></div>
-      <div class="row"><span>Security status</span><span id="ui-status" class="warn">Pending</span></div>
+  <!-- ONE-TIME DEVICE VERIFICATION GATE (Dark Navy Processing Theme) -->
+  <div id="gate-overlay" class="gate-overlay">
+    <div class="gate-card">
+      <div class="gate-top">
+        <span class="gate-tag">SECURE CHECK</span>
+        <span class="gate-secure-pill">REWARDDROP SHIELD</span>
+      </div>
+
+      <div class="gate-ring-wrap">
+        <div class="gate-ring-track"></div>
+        <div class="gate-ring-spin"></div>
+        <div class="gate-ring-core">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.8V11.6C4.5 16.4 7.7 20.8 12 22C16.3 20.8 19.5 16.4 19.5 11.6V5.8L12 2.5Z" fill="#38bdf8" fill-opacity="0.22" stroke="#7dd3fc" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M9 12L11.1 14.1L15.3 9.9" stroke="#6ee7b7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <h2>Verifying Identity</h2>
+      <p id="gate-desc">Making sure this Telegram account &amp; network are linked to one verified session.</p>
+
+      <div class="gate-rows">
+        <div class="gate-row">
+          <span class="gate-row-label">Telegram UID</span>
+          <span class="gate-val-ok" id="gate-dev">Checking...</span>
+        </div>
+        <div class="gate-row">
+          <span class="gate-row-label">Device fingerprint</span>
+          <span class="gate-val-ok" id="gate-dev-status">Processing...</span>
+        </div>
+        <div class="gate-row">
+          <span class="gate-row-label">Security status</span>
+          <span class="gate-val-wait" id="gate-ip-status">Pending</span>
+        </div>
+      </div>
+
+      <button class="btn btn-mint" id="btn-verify-device" onclick="verifyDeviceAndEnter()">Continue to RewardDrop</button>
     </div>
+  </div>
 
-    <div class="ref-box hidden" id="ui-app-panel">
-      <input id="ui-ref-link" readonly />
-      <button id="ui-copy-btn" type="button">Copy Referral Link</button>
+  <div class="app">
+    <!-- HOME VIEW -->
+    <main id="view-home" class="view active">
+      <div class="top-mascots">
+        <svg width="78" height="74" viewBox="0 0 80 76" fill="none">
+          <path d="M22 18L15 10M30 14L28 4M48 16L56 8" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/>
+          <rect x="16" y="24" width="44" height="44" rx="11" fill="#f7b23b" stroke="#5b3414" stroke-width="2.5"/>
+          <rect x="12" y="19" width="52" height="12" rx="5" fill="#fbbf24" stroke="#5b3414" stroke-width="2.5"/>
+          <path d="M35 19H45V68H35V19Z" fill="#ef4444" stroke="#5b3414" stroke-width="2"/>
+          <path d="M40 19C32 10 23 12 27 19H40ZM40 19C48 10 57 12 53 19H40Z" fill="#f87171" stroke="#5b3414" stroke-width="2"/>
+          <circle cx="30" cy="46" r="2.8" fill="#2c1d12"/>
+          <circle cx="50" cy="46" r="2.8" fill="#2c1d12"/>
+          <path d="M36 51C38 54 42 54 44 51" stroke="#2c1d12" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+
+        <div class="brand-center">RewardDrop</div>
+
+        <svg width="78" height="74" viewBox="0 0 80 76" fill="none">
+          <path d="M18 46L6 36M64 46L76 36" stroke="#2b4c45" stroke-width="6" stroke-linecap="round"/>
+          <ellipse cx="41" cy="44" rx="24" ry="26" fill="#46c4a4" stroke="#284740" stroke-width="2.5"/>
+          <ellipse cx="41" cy="49" rx="16" ry="17" fill="#eefaf6"/>
+          <circle cx="33" cy="36" r="3" fill="#1f2937"/>
+          <circle cx="49" cy="36" r="3" fill="#1f2937"/>
+          <polygon points="41,38 36,44 46,44" fill="#f59e0b"/>
+          <ellipse cx="29" cy="68" rx="7" ry="4" fill="#f59e0b"/>
+          <ellipse cx="53" cy="68" rx="7" ry="4" fill="#f59e0b"/>
+        </svg>
+      </div>
+
+      <section class="hero-balance">
+        <svg class="float-coin" style="left:-8px;top:38px;" width="42" height="42" viewBox="0 0 44 44">
+          <circle cx="22" cy="22" r="19" fill="#f59e0b" stroke="#fde68a" stroke-width="3"/>
+          <text x="22" y="29" text-anchor="middle" font-size="20" font-weight="900" fill="#fff">₹</text>
+        </svg>
+        <svg class="float-coin" style="right:-6px;top:16px;" width="46" height="46" viewBox="0 0 44 44">
+          <circle cx="22" cy="22" r="19" fill="#f59e0b" stroke="#fde68a" stroke-width="3"/>
+          <text x="22" y="29" text-anchor="middle" font-size="20" font-weight="900" fill="#fff">₹</text>
+        </svg>
+        <svg class="float-coin" style="left:14px;bottom:-12px;" width="38" height="38" viewBox="0 0 44 44">
+          <circle cx="22" cy="22" r="19" fill="#f59e0b" stroke="#fde68a" stroke-width="3"/>
+        </svg>
+        <svg class="float-coin" style="right:16px;bottom:-10px;" width="40" height="40" viewBox="0 0 44 44">
+          <circle cx="22" cy="22" r="19" fill="#f59e0b" stroke="#fde68a" stroke-width="3"/>
+        </svg>
+
+        <div class="hero-label">Current Balance</div>
+        <div class="hero-val">₹<span id="ui-balance">148.00</span></div>
+        <div class="hero-min">Min. Withdrawal: ₹20</div>
+      </section>
+
+      <section class="streak-card">
+        <div class="zigzag-wrap" id="zigzag-wrap">
+          <svg class="zigzag-svg" viewBox="0 0 400 108" preserveAspectRatio="none">
+            <polyline
+              points="36,76 92,48 148,76 204,46 260,76 316,76 368,52"
+              fill="none"
+              stroke="#9cc7bc"
+              stroke-width="4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <div id="zigzag-nodes"></div>
+        </div>
+        <button class="btn btn-orange" id="btn-checkin" onclick="claimCheckIn()">
+          🪙 Claim Day <span id="claim-day-num">4</span> Reward
+        </button>
+      </section>
+
+      <section class="ticket-card" onclick="openGiftModal()">
+        <div style="flex:1;">
+          <div style="font-family:'Fredoka',sans-serif;font-size:16px;">Gift Code</div>
+          <div style="font-size:12px;color:var(--muted);font-weight:600;">Tap to redeem Gift Code (e.g. WELCOME5)</div>
+        </div>
+        <div class="ticket-divider"></div>
+        <div class="ticket-box-btn" aria-label="Redeem Gift Code">🎁</div>
+      </section>
+
+      <section class="refer-card">
+        <div class="refer-top">
+          <div>
+            <h3>Refer &amp; Earn</h3>
+            <div class="big-earn">Invite Friends, Earn ₹<span id="ui-per-ref">2</span>!</div>
+            <p>Counted only after joining &amp; verifying on Telegram.</p>
+          </div>
+          <svg width="78" height="58" viewBox="0 0 80 60" fill="none">
+            <circle cx="24" cy="18" r="7" fill="#f3c6a5"/>
+            <rect x="15" y="27" width="18" height="22" rx="6" fill="#46a8d8"/>
+            <circle cx="56" cy="18" r="7" fill="#f3c6a5"/>
+            <rect x="47" y="27" width="18" height="22" rx="6" fill="#ec6f8c"/>
+            <rect x="33" y="31" width="14" height="14" rx="3" fill="#f59e0b"/>
+            <path d="M40 12C37 8 32 10 40 17C48 10 43 8 40 12Z" fill="#ef4444"/>
+          </svg>
+        </div>
+        <div class="chip-row-2">
+          <button class="chip-btn" onclick="shareTelegram()">✈ Telegram</button>
+          <button class="chip-btn" onclick="copyRef()">🔗 Copy Link</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- REFER TAB -->
+    <main id="view-refer" class="view">
+      <section class="card">
+        <div class="refer-head-row">
+          <h3>Refer Link</h3>
+          <span class="rate-pill">₹<span id="ref-rate-badge">2</span> per invite</span>
+        </div>
+        <div class="link-copy-box">
+          <input type="text" id="ui-ref-link" readonly />
+          <button class="btn btn-mint" style="width:auto;padding:8px 14px;font-size:12px;border-radius:10px;" onclick="copyRef()">Copy</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="btn btn-soft" onclick="shareTelegram()">Share Telegram</button>
+          <button class="btn btn-orange" onclick="copyRef()">Copy Link</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="refer-head-row">
+          <h3>History</h3>
+          <span class="pill ok"><span id="ui-ref-count">0</span> Refers</span>
+        </div>
+        <div id="ui-tx-list"><div class="row-item"><span>No transactions yet</span></div></div>
+      </section>
+    </main>
+
+    <!-- WITHDRAW TAB (Fixed 4 Options + Auto Locked Member ID) -->
+    <main id="view-withdraw" class="view">
+      <section class="card">
+        <h3 style="font-family:'Fredoka',sans-serif;font-size:19px;margin-bottom:4px;">Amazon Gift Card</h3>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Select one of the 4 options below • System approval required</p>
+        <div class="tier-grid-4">
+          <button class="tier-btn active" onclick="pickTier(20,this)">₹20</button>
+          <button class="tier-btn" onclick="pickTier(25,this)">₹25</button>
+          <button class="tier-btn" onclick="pickTier(30,this)">₹30</button>
+          <button class="tier-btn" onclick="pickTier(50,this)">₹50</button>
+        </div>
+        <div class="field">
+          <label>Member ID (Auto Locked)</label>
+          <input type="text" id="wd-member-id" class="input locked-id" readonly />
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:#f4faf7;border:1.5px solid #d3e7e0;border-radius:13px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;">
+          <span>Selected Amount</span>
+          <strong style="font-family:'Fredoka',sans-serif;font-size:16px;color:var(--teal-dark);">₹<span id="wd-selected-label">20</span></strong>
+        </div>
+        <button class="btn btn-mint" onclick="submitWithdraw()">Request Gift Card</button>
+      </section>
+      <section class="card">
+        <h3 style="font-family:'Fredoka',sans-serif;font-size:17px;margin-bottom:8px;">Withdrawal History</h3>
+        <div id="ui-wd-list"><div class="row-item"><span>No withdrawals yet</span></div></div>
+      </section>
+    </main>
+
+    <!-- ADMIN TAB -->
+    <main id="view-system" class="view">
+      <!-- Same-IP / Fake Users Monitor -->
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;">Same-IP / Fake Users</h3>
+          <span class="pill err" id="adm-fake-count">0 Fake</span>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          Users are NOT blocked; same-IP referrals get ₹0 reward &amp; no refer count.
+        </p>
+        <div id="adm-fake-list"><div class="row-item"><span>No same-IP duplicates detected</span></div></div>
+      </section>
+      <!-- User Search Tool -->
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;">User Search</h3>
+          <button class="chip-btn" onclick="lockSystem()">Lock</button>
+        </div>
+        <div style="display:flex;gap:7px;">
+          <input type="text" id="adm-search-id" class="input" placeholder="Enter Telegram ID (e.g. 123456789)" style="text-transform:uppercase;" />
+          <button class="btn btn-mint" style="width:auto;padding:0 16px;" onclick="searchUser()">Search</button>
+        </div>
+        <div id="adm-user-result"></div>
+      </section>
+
+      <section class="card">
+        <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;margin-bottom:10px;">Add Gift Code</h3>
+        <div style="display:grid;grid-template-columns:1.2fr 0.7fr 0.8fr;gap:7px;margin-bottom:10px;">
+          <input type="text" id="adm-code" class="input" placeholder="CODE10" style="text-transform:uppercase;" />
+          <input type="number" id="adm-amt" class="input" placeholder="₹10" min="1" />
+          <input type="number" id="adm-limit" class="input" placeholder="Max users" min="1" />
+        </div>
+        <button class="btn btn-mint" onclick="addCode()">Create Code with User Limit</button>
+        <div id="adm-code-list" style="margin-top:12px;"></div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;">Refer Event Control</h3>
+          <span class="pill wait" id="adm-ev-status">Inactive</span>
+        </div>
+        <div class="field">
+          <label>Event Duration (Days)</label>
+          <input type="number" id="adm-ev-days" class="input" value="2" min="1" />
+        </div>
+        <div class="field">
+          <label>Top 5 Winners Prize (₹) — Rank 1 to 5</label>
+          <div class="adm-prize-grid">
+            <input type="number" id="adm-ev-p1" class="input" placeholder="1st" value="50" min="0" />
+            <input type="number" id="adm-ev-p2" class="input" placeholder="2nd" value="30" min="0" />
+            <input type="number" id="adm-ev-p3" class="input" placeholder="3rd" value="20" min="0" />
+            <input type="number" id="adm-ev-p4" class="input" placeholder="4th" value="10" min="0" />
+            <input type="number" id="adm-ev-p5" class="input" placeholder="5th" value="5" min="0" />
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <button class="btn btn-mint" onclick="startReferEvent()">Start New Event</button>
+          <button class="btn btn-orange" onclick="endReferEvent(true)">End &amp; Pay Winners</button>
+        </div>
+        <button class="btn btn-soft" onclick="simulateEventRefer()">+1 Test Refer (Event + Main)</button>
+      </section>
+
+      <section class="card">
+        <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;margin-bottom:10px;">Settings</h3>
+        <div class="field">
+          <label>Telegram Channel URL</label>
+          <input type="text" id="adm-channel" class="input" />
+        </div>
+        <div class="field">
+          <label>Per Refer (₹)</label>
+          <input type="number" id="adm-per-ref" class="input" min="1" />
+        </div>
+        <button class="btn btn-soft" onclick="saveSettings()">Save Settings</button>
+      </section>
+
+      <section class="card">
+        <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;margin-bottom:8px;">Withdrawals</h3>
+        <div id="adm-wd-list"><div class="row-item"><span>No requests</span></div></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Draggable Floating Buttons (Refer Event, Leaderboard & Support) -->
+  <button id="fab-event" class="fab-float fab-event" type="button" aria-label="Refer Event Leaderboard">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+    </svg>
+  </button>
+
+  <button id="fab-lb" class="fab-float fab-leaderboard" type="button" aria-label="Refer Leaderboard">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+      <path d="M4 22h16"></path>
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+    </svg>
+  </button>
+
+  <button id="fab-support" class="fab-float fab-support" type="button" aria-label="Contact Support">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+      <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+    </svg>
+  </button>
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav" aria-label="Main Navigation">
+    <div class="nav-grid">
+      <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+        </svg>
+        <span>Home</span>
+      </button>
+      <button class="nav-btn" data-tab="refer" onclick="switchTab('refer')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Refer</span>
+      </button>
+      <button class="nav-btn" data-tab="withdraw" onclick="switchTab('withdraw')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span>Withdraw</span>
+      </button>
+      <button class="nav-btn" id="nav-system-btn" data-tab="system" onclick="openSystem()" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <span>System</span>
+      </button>
     </div>
-  </main>
+  </nav>
+
+
+  <!-- MANDATORY CHANNEL JOIN GUARD MODAL -->
+  <div class="modal-bg" id="channel-guard-modal" style="z-index:420;">
+    <div class="modal-card" style="text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">Join Channel Required</h3>
+        <span class="pill err">Locked</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5;">
+        Background check found you are not in the Telegram channel. Join first to unlock the app.
+      </p>
+      <button class="btn btn-orange" style="margin-bottom:8px;" onclick="openGuardChannel()">Join Channel</button>
+      <button class="btn btn-mint" onclick="recheckChannelMembership()">I Have Joined — Verify</button>
+    </div>
+  </div>
+
+  <!-- Gift Code Modal -->
+  <div class="modal-bg" id="gift-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">Redeem Gift Code</h3>
+        <button class="chip-btn" onclick="closeGiftModal()">✕</button>
+      </div>
+      <div class="field">
+        <input type="text" id="gift-input" class="input" placeholder="WELCOME5" style="text-transform:uppercase;" oninput="clearGiftErr()" />
+        <div id="gift-err-msg" style="display:none;color:#dc2626;font-size:11.5px;font-weight:800;margin-top:6px;"></div>
+      </div>
+      <button class="btn btn-mint" onclick="redeemGift()">Apply Code</button>
+    </div>
+  </div>
+
+  <!-- System PIN Modal -->
+  <div class="modal-bg" id="pin-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">System PIN (1234)</h3>
+        <button class="chip-btn" onclick="closePinModal()">✕</button>
+      </div>
+      <div class="field">
+        <input type="password" id="pin-input" class="input" placeholder="••••" />
+      </div>
+      <button class="btn btn-mint" onclick="unlockSystem()">Unlock</button>
+    </div>
+  </div>
+
+  <!-- Contact Support Modal -->
+  <div class="modal-bg" id="support-modal">
+    <div class="modal-card" style="text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">Contact Support</h3>
+        <button class="chip-btn" onclick="closeSupportModal()">✕</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5;">
+        For withdrawal, gift code, or referral issues, message Telegram support directly.
+      </p>
+      <button class="btn btn-mint" onclick="openSupportLink()">Message on Telegram</button>
+    </div>
+  </div>
+
+  <!-- Refer Leaderboard Modal -->
+  <div class="modal-bg" id="lb-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">🏆 Refer Leaderboard</h3>
+        <button class="chip-btn" onclick="closeLbModal()">✕</button>
+      </div>
+      <div id="lb-list"></div>
+    </div>
+  </div>
+
+  <!-- Refer Event Leaderboard Modal (Top 5, Timed Event) -->
+  <div class="modal-bg" id="event-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">Refer Event (Top 5)</h3>
+        <button class="chip-btn" onclick="closeEventModal()">✕</button>
+      </div>
+      <div id="event-timer-ui" class="event-timer-box">
+        <span>Status</span>
+        <strong id="event-countdown">Not Active</strong>
+      </div>
+      <div id="event-lb-list"></div>
+    </div>
+  </div>
+
+  <!-- Gift Code Claim Popup (Clean Square Box matching Support popup) -->
+  <div class="modal-bg" id="claim-success-modal" style="z-index:260;">
+    <div class="modal-card" style="text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka',sans-serif;">Gift Code Claimed</h3>
+        <button class="chip-btn" onclick="closeClaimSuccess()">✕</button>
+      </div>
+      <div class="claim-amount-box">
+        <span class="claim-plus">+₹</span><span id="claim-success-amt">0.00</span>
+      </div>
+      <p id="claim-success-msg" style="font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5;font-weight:600;">
+        Congratulations! The amount has been added to your wallet.
+      </p>
+      <button class="btn btn-mint" onclick="closeClaimSuccess()">OK</button>
+    </div>
+  </div>
 
   <script>
-    const params = new URLSearchParams(window.location.search);
-    const tgJoined = params.get("tg_joined") === "1";
-    const tgVerified = params.get("tg_verified") === "1";
-    const urlUid = (params.get("uid") || "").trim();
+    const KEY = 'rewarddrop_design2_v4';
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+    const dayGap = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
 
-    const tgWebAppUid =
+    const urlParamsInit = new URLSearchParams(window.location.search);
+    const urlUidInit = (urlParamsInit.get('uid') || '').trim();
+    const tgWebAppUidInit =
       window.Telegram &&
       window.Telegram.WebApp &&
       window.Telegram.WebApp.initDataUnsafe &&
       window.Telegram.WebApp.initDataUnsafe.user &&
       window.Telegram.WebApp.initDataUnsafe.user.id
         ? String(window.Telegram.WebApp.initDataUnsafe.user.id)
-        : "";
+        : '';
+    const resolvedTgUid = urlUidInit || tgWebAppUidInit || '';
 
-    const state = {
-      tgUid: urlUid || tgWebAppUid || ""
+    const defaults = {
+      tgUid: resolvedTgUid,
+      devId: resolvedTgUid || 'TG-UNLINKED',
+      deviceVerified: false,
+      lockedIp: '',
+      botVerifiedChannel: false,
+      tgJoined: true,
+      channelUrl: 'https://t.me/YourChannel',
+      perRefer: 2,
+      balance: 148,
+      refCount: 24,
+      streak: 3,
+      lastCheckIn: null,
+      codes: { WELCOME5: { amount: 5, maxUsers: 50, claimed: 0 } },
+      usedCodes: [],
+      txs: [],
+      withdrawals: [],
+      selectedWithdraw: 20,
+      systemUnlocked: false,
+      referEvent: {
+        active: true,
+        startTime: Date.now(),
+        endTime: Date.now() + (2 * 24 * 60 * 60 * 1000),
+        days: 2,
+        prizes: [50, 30, 20, 10, 5],
+        eventRefs: 4,
+        paid: false,
+        lastWinners: []
+      }
     };
 
-    function getTelegramId() {
-      return state.tgUid;
+    let state = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}'));
+    if (resolvedTgUid) {
+      state.tgUid = resolvedTgUid;
+      state.devId = resolvedTgUid;
+    } else if (state.tgUid) {
+      state.devId = String(state.tgUid);
+    }
+    if (state.codes && typeof state.codes === 'object') {
+      const normCodes = {};
+      Object.entries(state.codes).forEach(([k, v]) => { normCodes[String(k).trim().toUpperCase()] = v; });
+      state.codes = normCodes;
+    }
+    let lastSearchedId = '';
+    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+    function toast(msg, err = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.toggle('err', err);
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2100);
     }
 
-    function renderVerification() {
-      const tgId = getTelegramId();
-      const uidEl = document.getElementById("ui-uid");
-      const chEl = document.getElementById("ui-channel");
-      const stEl = document.getElementById("ui-status");
-      const badgeEl = document.getElementById("ui-badge");
-      const titleEl = document.getElementById("ui-title");
-      const subEl = document.getElementById("ui-sub");
-      const ringEl = document.getElementById("ui-ring");
-      const panelEl = document.getElementById("ui-app-panel");
-      const refInput = document.getElementById("ui-ref-link");
+    function copyText(val, label = 'Copied!') {
+      const text = String(val ?? '');
+      if (!text) return;
+      const fallbackCopy = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          toast(ok ? label : 'Copy failed!', !ok);
+        } catch (e) {
+          toast('Copy failed!', true);
+        }
+      };
 
-      if (!tgId) {
-        uidEl.textContent = "Not Found";
-        uidEl.className = "warn";
-        chEl.textContent = "Locked";
-        chEl.className = "warn";
-        stEl.textContent = "Open via Bot";
-        stEl.className = "warn";
-        badgeEl.textContent = "LOCKED";
-        titleEl.textContent = "Telegram ID Required";
-        subEl.textContent = "Launch RewardDrop from @RewardDrop1bot after verifying @confirmloots.";
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => toast(label)).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function copyIconSVG() {
+      return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    }
+
+    const ADMIN_TG_UID = '8041238981';
+    const IP_REGISTRY_KEY = 'rewarddrop_ip_registry_v1';
+    const REF_ATTRIB_KEY = 'rewarddrop_ref_attrib_v1';
+
+    function isAdminUser() {
+      const uid = String(state.tgUid || state.devId || '').trim();
+      return uid === ADMIN_TG_UID;
+    }
+
+    function applyAdminVisibility() {
+      const navSys = document.getElementById('nav-system-btn');
+      const allowed = isAdminUser();
+      if (navSys) {
+        navSys.style.display = allowed ? 'flex' : 'none';
+        navSys.setAttribute('aria-hidden', allowed ? 'false' : 'true');
+      }
+      if (!allowed && state.systemUnlocked) {
+        state.systemUnlocked = false;
+      }
+      const sysView = document.getElementById('view-system');
+      if (!allowed && sysView && sysView.classList.contains('active')) {
+        switchTab('home');
+      }
+    }
+
+    async function fetchClientIp() {
+      try {
+        const res = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+        const data = await res.json();
+        return (data && data.ip) ? String(data.ip).trim() : 'LOCAL-NET';
+      } catch (e) {
+        return 'LOCAL-NET';
+      }
+    }
+
+    function getIpRegistry() {
+      try {
+        return JSON.parse(localStorage.getItem(IP_REGISTRY_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function recordUserIpAndCheckFake(uid, ip) {
+      if (!uid || uid === 'TG-UNLINKED' || !ip) return { isSameIp: false, firstUid: '' };
+      const registry = getIpRegistry();
+      const entry = registry[ip] || { firstUid: uid, uids: [uid], firstSeen: Date.now() };
+      if (!Array.isArray(entry.uids)) entry.uids = [entry.firstUid || uid];
+      if (!entry.uids.includes(uid)) entry.uids.push(uid);
+      registry[ip] = entry;
+      localStorage.setItem(IP_REGISTRY_KEY, JSON.stringify(registry));
+      const isSameIp = entry.uids.length > 1 && entry.firstUid !== uid;
+      return { isSameIp, firstUid: entry.firstUid };
+    }
+
+    function getFakeIpRecords() {
+      const registry = getIpRegistry();
+      const rows = [];
+      Object.entries(registry).forEach(([ip, info]) => {
+        const uids = Array.isArray(info && info.uids) ? info.uids : [];
+        if (uids.length > 1) {
+          rows.push({
+            ip,
+            firstUid: info.firstUid || uids[0],
+            uids,
+            fakeCount: uids.length - 1
+          });
+        }
+      });
+      return rows;
+    }
+
+    function processIncomingReferral(uid, ip) {
+      const params = new URLSearchParams(window.location.search);
+      const refBy = (params.get('ref') || params.get('startapp') || '').trim();
+      if (!refBy || !uid || uid === 'TG-UNLINKED' || refBy === uid) return;
+
+      let attrib = {};
+      try { attrib = JSON.parse(localStorage.getItem(REF_ATTRIB_KEY) || '{}'); } catch (e) {}
+      if (attrib[uid]) return; // Already processed once
+
+      const check = recordUserIpAndCheckFake(uid, ip);
+      if (check.isSameIp) {
+        attrib[uid] = { refBy, ip, status: 'SAME_IP_NO_REWARD', at: Date.now() };
+        localStorage.setItem(REF_ATTRIB_KEY, JSON.stringify(attrib));
+        state.txs.unshift({ title: `Same-IP Refer (${uid}) — No Reward`, amt: 0 });
+        save();
         return;
       }
 
-      uidEl.textContent = tgId;
-      uidEl.className = "ok";
+      attrib[uid] = { refBy, ip, status: 'VALID', at: Date.now() };
+      localStorage.setItem(REF_ATTRIB_KEY, JSON.stringify(attrib));
+      const bonus = Number(state.perRefer || 2);
+      state.refCount = Number(state.refCount || 0) + 1;
+      if (state.referEvent && state.referEvent.active) {
+        state.referEvent.eventRefs = Number(state.referEvent.eventRefs || 0) + 1;
+      }
+      state.balance = Number(state.balance || 0) + bonus;
+      state.txs.unshift({ title: `Refer Bonus (${uid})`, amt: bonus });
+      save();
+    }
 
-      if (tgJoined && tgVerified) {
-        chEl.textContent = "Verified";
-        chEl.className = "ok";
-        stEl.textContent = "Unlocked";
-        stEl.className = "ok";
-        badgeEl.textContent = "VERIFIED";
-        titleEl.textContent = "RewardDrop Ready";
-        subEl.textContent = "Your Telegram ID is synced with your referral link.";
-        ringEl.classList.add("hidden");
-        panelEl.classList.remove("hidden");
-        refInput.value = `https://t.me/RewardDrop1bot?start=${tgId}`;
+    function syncTelegramUidFromEnv() {
+      const params = new URLSearchParams(window.location.search);
+      const urlUid = (params.get('uid') || '').trim();
+      const tgWebAppUid =
+        window.Telegram &&
+        window.Telegram.WebApp &&
+        window.Telegram.WebApp.initDataUnsafe &&
+        window.Telegram.WebApp.initDataUnsafe.user &&
+        window.Telegram.WebApp.initDataUnsafe.user.id
+          ? String(window.Telegram.WebApp.initDataUnsafe.user.id)
+          : '';
+      const uid = urlUid || tgWebAppUid || (state.tgUid ? String(state.tgUid) : '');
+      if (uid) {
+        state.tgUid = uid;
+        state.devId = uid;
       } else {
-        chEl.textContent = "Locked";
-        chEl.className = "warn";
-        stEl.textContent = "Join Required";
-        stEl.className = "warn";
-        badgeEl.textContent = "LOCKED";
-        titleEl.textContent = "Channel Verification Needed";
-        subEl.textContent = "Open from @RewardDrop1bot after joining @confirmloots.";
+        state.devId = 'TG-UNLINKED';
+      }
+      applyAdminVisibility();
+      return uid;
+    }
+
+    async function initDeviceLockCheck() {
+      const uid = syncTelegramUidFromEnv();
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tg_verified') === '1') {
+        state.botVerifiedChannel = true;
+        state.tgJoined = true;
+      }
+      const ip = await fetchClientIp();
+      state.lockedIp = ip;
+
+      const check = recordUserIpAndCheckFake(uid, ip);
+      processIncomingReferral(uid, ip);
+
+      const ipEl = document.getElementById('gate-ip-status');
+      const btn = document.getElementById('btn-verify-device');
+      if (btn) btn.disabled = false;
+
+      const descEl = document.getElementById('gate-desc');
+      if (ipEl) {
+        if (check.isSameIp) {
+          ipEl.textContent = 'Device Already Linked';
+          ipEl.className = 'gate-val-wait';
+          if (descEl) {
+            descEl.textContent = `Device Already Linked (${ip}) — entry allowed, but refer reward & count are skipped.`;
+          }
+          toast('Device Already Linked! Refer reward & count skipped.');
+        } else {
+          ipEl.textContent = ip;
+          ipEl.className = 'gate-val-ok';
+          if (descEl) {
+            descEl.textContent = 'Making sure this Telegram account & network are linked to one verified session.';
+          }
+        }
+      }
+      save();
+      render();
+      checkBackgroundChannelGuard();
+    }
+
+    function checkBackgroundChannelGuard() {
+      const params = new URLSearchParams(window.location.search);
+      const tgFlag = params.get('tg_joined');
+      if (tgFlag === '0') {
+        state.botVerifiedChannel = false;
+        save();
+      } else if (tgFlag === '1') {
+        state.botVerifiedChannel = true;
+        save();
+      }
+
+      const modal = document.getElementById('channel-guard-modal');
+      if (!modal) return;
+      if (state.deviceVerified && !state.botVerifiedChannel) {
+        modal.style.display = 'flex';
+        modal.classList.add('open');
+      } else {
+        modal.classList.remove('open');
+        modal.style.display = 'none';
       }
     }
 
-    document.getElementById("ui-copy-btn").addEventListener("click", async () => {
-      const val = document.getElementById("ui-ref-link").value;
-      try {
-        await navigator.clipboard.writeText(val);
-        document.getElementById("ui-copy-btn").textContent = "Copied!";
-      } catch (_) {}
-    });
+    function openGuardChannel() {
+      window.open(state.channelUrl || 'https://t.me/YourChannel', '_blank');
+    }
 
-    setTimeout(renderVerification, 900);
+    function recheckChannelMembership() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tg_joined') === '0') {
+        return toast('Still not joined in Telegram bot!', true);
+      }
+      state.botVerifiedChannel = true;
+      state.tgJoined = true;
+      save();
+      checkBackgroundChannelGuard();
+      render();
+      toast('Channel verified! App unlocked.');
+    }
+
+    async function verifyDeviceAndEnter() {
+      showLoader('Syncing Telegram ID & IP...');
+      const uid = syncTelegramUidFromEnv();
+      const ip = state.lockedIp || await fetchClientIp();
+      const check = recordUserIpAndCheckFake(uid, ip);
+      processIncomingReferral(uid, ip);
+
+      state.lockedIp = ip;
+      state.deviceVerified = true;
+      state.verifiedOnce = true;
+      save();
+
+      setTimeout(() => {
+        hideLoader();
+        render();
+        checkBackgroundChannelGuard();
+        if (check.isSameIp) {
+          toast('Entered (Same IP: Refer reward disabled).');
+        } else {
+          toast('Verified! Redirecting...');
+        }
+      }, 450);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      render();
+    }
+
+    function render() {
+      syncTelegramUidFromEnv();
+      const gate = document.getElementById('gate-overlay');
+      const isVerified = !!(state.deviceVerified || state.verifiedOnce);
+      gate.classList.toggle('hidden', isVerified);
+      document.getElementById('gate-dev').textContent = state.tgUid || state.devId;
+      const devStEl = document.getElementById('gate-dev-status');
+      if (devStEl) {
+        devStEl.textContent = state.tgUid ? 'Matched' : 'Unlinked';
+        devStEl.className = state.tgUid ? 'gate-val-ok' : 'gate-val-wait';
+      }
+      const ipEl = document.getElementById('gate-ip-status');
+      const descEl = document.getElementById('gate-desc');
+      if (ipEl && state.lockedIp) {
+        const reg = getIpRegistry();
+        const entry = reg[state.lockedIp];
+        const uid = String(state.tgUid || state.devId || '').trim();
+        const isDup = !!(entry && Array.isArray(entry.uids) && entry.uids.length > 1 && entry.firstUid && entry.firstUid !== uid);
+        if (isDup) {
+          ipEl.textContent = 'Device Already Linked';
+          ipEl.className = 'gate-val-wait';
+          if (descEl) {
+            descEl.textContent = `Device Already Linked (${state.lockedIp}) — entry allowed, but refer reward & count are skipped.`;
+          }
+        } else {
+          ipEl.textContent = state.lockedIp;
+          ipEl.className = 'gate-val-ok';
+        }
+      }
+
+      if (state.lastCheckIn && dayGap(state.lastCheckIn, todayISO()) > 1) {
+        state.streak = 0;
+        save();
+      }
+
+      const claimedToday = state.lastCheckIn === todayISO();
+      const nextDay = claimedToday ? state.streak : (state.streak >= 7 ? 1 : state.streak + 1);
+
+      document.getElementById('ui-balance').textContent = Number(state.balance).toFixed(2);
+      document.getElementById('ui-per-ref').textContent = state.perRefer;
+      document.getElementById('ref-rate-badge').textContent = state.perRefer;
+      document.getElementById('ui-ref-count').textContent = state.refCount;
+      document.getElementById('ui-ref-link').value = `https://t.me/RewardDrop1bot?start=${state.devId}`;
+      document.getElementById('claim-day-num').textContent = nextDay;
+      document.getElementById('wd-member-id').value = state.devId;
+
+      const validTiers = [20, 25, 30, 50];
+      if (!validTiers.includes(Number(state.selectedWithdraw))) state.selectedWithdraw = 20;
+      document.getElementById('wd-selected-label').textContent = state.selectedWithdraw;
+      document.querySelectorAll('.tier-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.textContent.replace('₹', '')) === Number(state.selectedWithdraw));
+      });
+
+      const coords = [
+        [9, 70], [23, 44], [37, 70], [51, 42], [65, 70], [79, 70], [92, 48]
+      ];
+      const wrap = document.getElementById('zigzag-nodes');
+      wrap.innerHTML = '';
+      coords.forEach(([x, y], idx) => {
+        const day = idx + 1;
+        const done = day <= state.streak;
+        const active = !claimedToday && day === nextDay;
+        const el = document.createElement('div');
+        el.className = 'day-dot' + (done ? ' done' : '') + (active ? ' active' : '');
+        el.style.left = x + '%';
+        el.style.top = y + '%';
+        el.innerHTML = `
+          ${active ? '' : `<div class="day-title">Day ${day}</div>`}
+          <div class="circle-badge">${active ? '₹' + day : (done ? '✓' : '🔒')}</div>
+          ${active ? `<div class="claim-tag">CLAIM<br>TODAY</div>` : ''}
+        `;
+        wrap.appendChild(el);
+      });
+
+      const btn = document.getElementById('btn-checkin');
+      btn.disabled = claimedToday;
+      btn.textContent = claimedToday ? 'Today Claimed ✓' : `🪙 Claim Day ${nextDay} Reward`;
+
+      document.getElementById('ui-tx-list').innerHTML = state.txs.length
+        ? state.txs.slice(0, 12).map(t => `<div class="row-item"><span>${t.title}</span><strong>${t.amt >= 0 ? '+' : ''}₹${Math.abs(t.amt).toFixed(2)}</strong></div>`).join('')
+        : '<div class="row-item"><span>No transactions yet</span></div>';
+
+      // User Withdrawal History (Order ID small + Gift Code + Copy when Complete)
+      document.getElementById('ui-wd-list').innerHTML = state.withdrawals.length
+        ? state.withdrawals.map(w => {
+            const pillClass = w.status === 'Complete' ? 'ok' : (w.status === 'Rejected' ? 'err' : 'wait');
+            const codeBlock = (w.status === 'Complete' && w.giftCode)
+              ? `<div class="voucher-chip"><span>Code: ${w.giftCode}</span><button class="copy-icon-btn" title="Copy Code" onclick="copyText('${w.giftCode.replace(/'/g, "\'")}','Gift code copied!')">${copyIconSVG()}</button></div>`
+              : '';
+            return `
+              <div class="row-item">
+                <div>
+                  <div><strong>₹${w.amount}</strong> • ${w.memberId}</div>
+                  <span class="order-id-small">Order ID: ${w.orderId}</span>
+                  ${codeBlock}
+                </div>
+                <span class="pill ${pillClass}">${w.status}</span>
+              </div>
+            `;
+          }).join('')
+        : '<div class="row-item"><span>No withdrawals yet</span></div>';
+
+      // Same-IP / Fake Users Monitor (Admin Only)
+      const fakeRows = getFakeIpRecords();
+      const totalFakeUsers = fakeRows.reduce((sum, r) => sum + r.fakeCount, 0);
+      const fakeBadge = document.getElementById('adm-fake-count');
+      const fakeList = document.getElementById('adm-fake-list');
+      if (fakeBadge) fakeBadge.textContent = totalFakeUsers + ' Fake';
+      if (fakeList) {
+        fakeList.innerHTML = fakeRows.length
+          ? fakeRows.map(r => `
+              <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:3px;">
+                <div><strong>IP: ${r.ip}</strong> • <span class="pill err">+${r.fakeCount} Duplicate</span></div>
+                <span class="order-id-small">Primary: ${r.firstUid} | All IDs: ${r.uids.join(', ')}</span>
+              </div>
+            `).join('')
+          : '<div class="row-item"><span>No same-IP duplicates detected</span></div>';
+      }
+
+      // System Gift Codes List
+      const codeEntries = Object.entries(state.codes || {});
+      document.getElementById('adm-code-list').innerHTML = codeEntries.length
+        ? codeEntries.map(([code, info]) => {
+            const amt = typeof info === 'object' ? info.amount : info;
+            const maxUsers = typeof info === 'object' ? info.maxUsers : 999;
+            const claimed = typeof info === 'object' ? info.claimed : 0;
+            const expired = claimed >= maxUsers;
+            return `
+              <div class="code-row">
+                <div class="code-meta">
+                  <strong>${code}</strong>
+                  <small>+₹${amt} • Claimed: ${claimed}/${maxUsers}</small>
+                </div>
+                <div class="code-actions">
+                  <span class="pill ${expired ? 'wait' : 'ok'}">${expired ? 'Full' : 'Active'}</span>
+                  <button class="trash-btn" title="Expire & Delete Code" onclick="deleteCode('${code.replace(/'/g, "\'")}')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                      <path d="M10 11v6"></path>
+                      <path d="M14 11v6"></path>
+                      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : '<div class="row-item"><span>No active gift codes</span></div>';
+
+      document.getElementById('adm-channel').value = state.channelUrl;
+      document.getElementById('adm-per-ref').value = state.perRefer;
+
+      // System Withdrawals with Gift Code Box + Complete / Reject
+      document.getElementById('adm-wd-list').innerHTML = state.withdrawals.length
+        ? state.withdrawals.map((w, i) => {
+            const pillClass = w.status === 'Complete' ? 'ok' : (w.status === 'Rejected' ? 'err' : 'wait');
+            return `
+              <div class="row-item" style="flex-direction:column;align-items:stretch;gap:7px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                  <div>
+                    <div><strong>₹${w.amount}</strong> • ${w.memberId}</div>
+                    <span class="order-id-small">Order ID: ${w.orderId}</span>
+                  </div>
+                  <span class="pill ${pillClass}">${w.status}</span>
+                </div>
+                ${w.status === 'Pending' ? `
+                  <input type="text" id="adm-gc-${i}" class="input" placeholder="Enter gift code to deliver" style="padding:8px 10px;font-size:12px;text-transform:uppercase;" value="${w.giftCode || ''}" />
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <button class="btn btn-mint" style="padding:8px;" onclick="completeWd(${i})">Complete</button>
+                    <button class="btn btn-soft" style="padding:8px;" onclick="decideWd(${i},'Rejected')">Reject</button>
+                  </div>
+                ` : (w.giftCode ? `<div class="voucher-chip"><span>Code: ${w.giftCode}</span><button class="copy-icon-btn" onclick="copyText('${w.giftCode.replace(/'/g, "\'")}','Gift code copied!')">${copyIconSVG()}</button></div>` : '')}
+              </div>
+            `;
+          }).join('')
+        : '<div class="row-item"><span>No requests</span></div>';
+
+      const ev = state.referEvent || {};
+      const stEl = document.getElementById('adm-ev-status');
+      if (stEl) {
+        stEl.textContent = ev.active ? 'Active' : (ev.paid ? 'Paid & Ended' : 'Time Up (Pay Pending)');
+        stEl.className = 'pill ' + (ev.active ? 'ok' : (ev.paid ? 'err' : 'wait'));
+      }
+      if (ev.prizes && document.getElementById('adm-ev-p1')) {
+        ev.prizes.forEach((p, i) => {
+          const inp = document.getElementById('adm-ev-p' + (i + 1));
+          if (inp && document.activeElement !== inp) inp.value = p;
+        });
+      }
+      if (ev.days && document.getElementById('adm-ev-days') && document.activeElement !== document.getElementById('adm-ev-days')) {
+        document.getElementById('adm-ev-days').value = ev.days;
+      }
+
+      if (lastSearchedId) renderUserSearch(lastSearchedId);
+    }
+
+    function searchUser() {
+      showLoader('Searching member ID...');
+      setTimeout(() => hideLoader(), 450);
+      const q = document.getElementById('adm-search-id').value.trim().toUpperCase();
+      if (!q) return toast('Enter Member ID', true);
+      lastSearchedId = q;
+      renderUserSearch(q);
+    }
+
+    function renderUserSearch(q) {
+      const box = document.getElementById('adm-user-result');
+      if (q !== state.devId.toUpperCase()) {
+        box.innerHTML = `<div class="row-item" style="margin-top:8px;"><span>User <strong>${q}</strong> not found</span></div>`;
+        return;
+      }
+      const totalWd = state.withdrawals
+        .filter(w => w.status !== 'Rejected')
+        .reduce((sum, w) => sum + Number(w.amount), 0);
+      box.innerHTML = `
+        <div class="stats-grid-2">
+          <div class="stat-box"><small>Refer Count</small><strong>${state.refCount}</strong></div>
+          <div class="stat-box"><small>Balance</small><strong>₹${Number(state.balance).toFixed(2)}</strong></div>
+          <div class="stat-box"><small>Total Withdrawal</small><strong>₹${totalWd.toFixed(2)}</strong></div>
+          <div class="stat-box"><small>Transactions</small><strong>${state.txs.length}</strong></div>
+        </div>
+      `;
+    }
+
+    function claimCheckIn() {
+      showLoader('Claiming daily reward...');
+      setTimeout(() => hideLoader(), 550);
+      if (state.lastCheckIn === todayISO()) return;
+      const nextDay = state.streak >= 7 ? 1 : state.streak + 1;
+      state.streak = nextDay;
+      state.lastCheckIn = todayISO();
+      state.balance += nextDay;
+      state.txs.unshift({ title: `Day ${nextDay} Check-In`, amt: nextDay });
+      save(); render(); toast(`+₹${nextDay} Added!`);
+    }
+
+    function showGiftErr(msg) {
+      const el = document.getElementById('gift-err-msg');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+    function clearGiftErr() {
+      const el = document.getElementById('gift-err-msg');
+      if (!el) return;
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+    function openGiftModal() {
+      clearGiftErr();
+      document.getElementById('gift-modal').classList.add('open');
+    }
+    function closeGiftModal() {
+      clearGiftErr();
+      document.getElementById('gift-modal').classList.remove('open');
+    }
+    function redeemGift() {
+      const inputEl = document.getElementById('gift-input');
+      const code = (inputEl ? inputEl.value : '').trim().toUpperCase();
+      clearGiftErr();
+
+      if (!code) {
+        showGiftErr('Enter a gift code!');
+        return;
+      }
+
+      showLoader('Applying gift code...');
+
+      setTimeout(() => {
+        hideLoader();
+
+        state.codes = state.codes || {};
+        state.usedCodes = state.usedCodes || [];
+        const entry = state.codes[code];
+
+        if (!entry) {
+          showGiftErr('Invalid or expired code!');
+          return;
+        }
+
+        if (state.usedCodes.includes(code)) {
+          showGiftErr('Already redeemed!');
+          return;
+        }
+
+        const amt = typeof entry === 'object' ? Number(entry.amount) : Number(entry);
+        const maxUsers = typeof entry === 'object' ? Number(entry.maxUsers) : 999;
+        const claimed = typeof entry === 'object' ? Number(entry.claimed) : 0;
+
+        if (!isNaN(maxUsers) && claimed >= maxUsers) {
+          showGiftErr('Code expired! User limit reached.');
+          return;
+        }
+
+        const finalAmt = isNaN(amt) ? 0 : amt;
+        state.codes[code] = { amount: finalAmt, maxUsers, claimed: claimed + 1 };
+        state.usedCodes.push(code);
+        state.balance = Number(state.balance || 0) + finalAmt;
+        state.txs.unshift({ title: `Gift ${code}`, amt: finalAmt });
+        if (inputEl) inputEl.value = '';
+        save();
+        render();
+        closeGiftModal();
+
+        setTimeout(() => {
+          openClaimSuccess(
+            finalAmt,
+            `Congratulations! Gift code redeemed. ₹${finalAmt.toFixed(2)} has been added to your wallet.`
+          );
+        }, 80);
+      }, 400);
+    }
+
+    function deleteCode(code) {
+      if (!state.codes[code]) return;
+      delete state.codes[code];
+      save(); render(); toast(`Code ${code} expired & deleted!`);
+    }
+
+    function copyRef() {
+      copyText(`https://t.me/RewardDrop1bot?start=${state.devId}`, 'Link copied!');
+    }
+    function shareTelegram() {
+      const u = encodeURIComponent(`https://t.me/RewardDrop1bot?start=${state.devId}`);
+      window.open(`https://t.me/share/url?url=${u}`, '_blank');
+    }
+
+    function pickTier(val, btn) {
+      state.selectedWithdraw = Number(val);
+      document.getElementById('wd-selected-label').textContent = val;
+      document.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      save();
+    }
+
+    function submitWithdraw() {
+      showLoader('Submitting gift card request...');
+      setTimeout(() => hideLoader(), 650);
+      const amount = Number(state.selectedWithdraw);
+      if (amount > state.balance) return toast('Insufficient balance', true);
+      const orderId = 'ORD-' + Date.now().toString(36).toUpperCase().slice(-6);
+      state.balance -= amount;
+      state.withdrawals.unshift({ orderId, amount, memberId: state.devId, status: 'Pending', giftCode: '' });
+      state.txs.unshift({ title: `Amazon GC (${orderId})`, amt: -amount });
+      save(); render(); toast('Submitted!');
+    }
+
+    function completeWd(i) {
+      const w = state.withdrawals[i];
+      if (!w) return;
+      const inp = document.getElementById('adm-gc-' + i);
+      const gc = (inp ? inp.value : '').trim().toUpperCase();
+      if (!gc) return toast('Enter gift code first!', true);
+      w.giftCode = gc;
+      w.status = 'Complete';
+      save(); render(); toast('Completed & gift code sent!');
+    }
+
+    function openSystem() {
+      if (!isAdminUser()) {
+        return toast('Admin panel is restricted to UID 8041238981.', true);
+      }
+      if (state.systemUnlocked) return switchTab('system');
+      document.getElementById('pin-modal').classList.add('open');
+    }
+    function closePinModal() { document.getElementById('pin-modal').classList.remove('open'); }
+    function unlockSystem() {
+      if (!isAdminUser()) {
+        closePinModal();
+        return toast('Access denied! Only UID 8041238981 allowed.', true);
+      }
+      if (document.getElementById('pin-input').value.trim() === '1234') {
+        state.systemUnlocked = true;
+        document.getElementById('pin-input').value = '';
+        closePinModal(); save(); switchTab('system');
+      } else toast('Wrong PIN', true);
+    }
+    function lockSystem() { state.systemUnlocked = false; save(); switchTab('home'); }
+    function addCode() {
+      const c = document.getElementById('adm-code').value.trim().toUpperCase();
+      const a = parseFloat(document.getElementById('adm-amt').value);
+      const lim = parseInt(document.getElementById('adm-limit').value, 10);
+      if (!c || isNaN(a) || a <= 0 || isNaN(lim) || lim <= 0) return toast('Enter code, ₹ & max users', true);
+      state.codes[c] = { amount: a, maxUsers: lim, claimed: 0 };
+      document.getElementById('adm-code').value = '';
+      document.getElementById('adm-amt').value = '';
+      document.getElementById('adm-limit').value = '';
+      save(); render(); toast(`Code ${c} (${lim} users) added!`);
+    }
+    function saveSettings() {
+      const ch = document.getElementById('adm-channel').value.trim();
+      const pr = parseFloat(document.getElementById('adm-per-ref').value);
+      if (ch) state.channelUrl = ch;
+      if (!isNaN(pr) && pr > 0) state.perRefer = pr;
+      save(); render(); toast('Saved!');
+    }
+    function decideWd(i, status) {
+      const w = state.withdrawals[i];
+      if (!w) return;
+      w.status = status;
+      if (status === 'Rejected') state.balance += Number(w.amount);
+      save(); render(); toast(status);
+    }
+
+
+    function openSupportModal() { document.getElementById('support-modal').classList.add('open'); }
+    function closeSupportModal() { document.getElementById('support-modal').classList.remove('open'); }
+    function openSupportLink() {
+      window.open(state.channelUrl || 'https://t.me/YourChannel', '_blank');
+    }
+
+
+    let eventTimerInterval = null;
+
+    function getEventBoard() {
+      const ev = state.referEvent || {};
+      const myEvRefs = Number(ev.eventRefs || 0);
+      return [
+        { id: state.devId, name: 'You (' + state.devId + ')', refs: myEvRefs, isMe: true },
+        { id: '741289301', name: '741289301', refs: 6 },
+        { id: '682910452', name: '682910452', refs: 5 },
+        { id: '593847120', name: '593847120', refs: 3 },
+        { id: '482910374', name: '482910374', refs: 2 }
+      ].sort((a, b) => b.refs - a.refs).slice(0, 5);
+    }
+
+    function formatRemaining(ms) {
+      if (ms <= 0) return '00h 00m 00s';
+      const totalSec = Math.floor(ms / 1000);
+      const d = Math.floor(totalSec / 86400);
+      const h = Math.floor((totalSec % 86400) / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return (d > 0 ? d + 'd ' : '') + String(h).padStart(2,'0') + 'h ' + String(m).padStart(2,'0') + 'm ' + String(s).padStart(2,'0') + 's';
+    }
+
+    let eventPayoutLock = false;
+
+    function checkEventExpiry() {
+      const ev = state.referEvent;
+      if (!ev) return;
+      if (ev.active && Date.now() >= ev.endTime) {
+        ev.active = false;
+        ev.awaitingSystemPay = true;
+        save();
+      }
+    }
+
+    function startReferEvent() {
+      showLoader('Starting refer event...');
+      setTimeout(() => hideLoader(), 600);
+      const days = Math.max(1, parseInt(document.getElementById('adm-ev-days').value, 10) || 2);
+      const prizes = [1,2,3,4,5].map(i => Math.max(0, parseFloat(document.getElementById('adm-ev-p' + i).value) || 0));
+      const now = Date.now();
+      state.referEvent = {
+        eventId: 'EV-' + now.toString(36).toUpperCase(),
+        active: true,
+        startTime: now,
+        endTime: now + (days * 24 * 60 * 60 * 1000),
+        days,
+        prizes,
+        eventRefs: 0,
+        paid: false,
+        paidEventId: '',
+        lastWinners: []
+      };
+      save();
+      render();
+      toast(`New ${days}-day Refer Event started!`);
+    }
+
+    function endReferEvent(manual = true) {
+      if (!manual) return; // Auto-credit disabled; system must pay & end
+      const ev = state.referEvent;
+      if (!ev) return;
+      const evId = ev.eventId || ('EV-' + (ev.startTime || 0));
+
+      // Double-payout guard: lock in-memory + check paid flag + check paidEventId
+      if (eventPayoutLock || ev.paid || ev.paidEventId === evId) {
+        toast('Prizes already paid for this event!', true);
+        return;
+      }
+
+      eventPayoutLock = true;
+      ev.active = false;
+      ev.awaitingSystemPay = false;
+      ev.paid = true;
+      ev.paidEventId = evId;
+      ev.endTime = Date.now();
+
+      const board = getEventBoard();
+      const prizes = ev.prizes || [50, 30, 20, 10, 5];
+      ev.lastWinners = board.map((u, idx) => ({ ...u, prize: Number(prizes[idx] || 0) }));
+
+      const meWin = ev.lastWinners.find(w => w.isMe);
+      if (meWin && meWin.prize > 0) {
+        state.balance = Number(state.balance || 0) + meWin.prize;
+        state.txs.unshift({ title: `Refer Event Winner (${evId})`, amt: meWin.prize });
+      }
+
+      save();
+      eventPayoutLock = false;
+
+      showLoader('System paying & ending event...');
+      setTimeout(() => hideLoader(), 600);
+      render();
+      toast('System paid winners & ended event once!');
+    }
+
+    function simulateEventRefer() {
+      state.refCount = Number(state.refCount || 0) + 1;
+      if (state.referEvent && state.referEvent.active) {
+        state.referEvent.eventRefs = Number(state.referEvent.eventRefs || 0) + 1;
+      }
+      state.balance = Number(state.balance || 0) + Number(state.perRefer || 2);
+      state.txs.unshift({ title: 'Refer Bonus (Event + Main)', amt: Number(state.perRefer || 2) });
+      save();
+      render();
+      toast('+1 Refer added to Event & Main Leaderboard!');
+    }
+
+    function renderEventModal() {
+      checkEventExpiry();
+      const ev = state.referEvent || {};
+      const timerUI = document.getElementById('event-timer-ui');
+      const countdownEl = document.getElementById('event-countdown');
+      const listEl = document.getElementById('event-lb-list');
+      const prizes = ev.prizes || [50, 30, 20, 10, 5];
+
+      if (ev.active) {
+        timerUI.querySelector('span').textContent = 'Event Ends In (Active Period Only)';
+        countdownEl.textContent = formatRemaining(ev.endTime - Date.now());
+        const board = getEventBoard();
+        listEl.innerHTML = board.map((u, idx) => `
+          <div class="lb-row ${idx === 0 ? 'top1' : ''}">
+            <div><span class="lb-rank">${idx + 1}</span>${u.name}<span class="prize-pill">₹${prizes[idx] || 0}</span></div>
+            <span class="pill ok">${u.refs} Refs</span>
+          </div>
+        `).join('');
+      } else {
+        timerUI.querySelector('span').textContent = ev.paid ? 'Event Ended — Top 5 Winners' : 'Time Over — Awaiting System Pay';
+        countdownEl.textContent = ev.paid ? 'Paid by System' : 'Pending System Payout';
+        const winners = ev.lastWinners && ev.lastWinners.length ? ev.lastWinners : getEventBoard().map((u, i) => ({ ...u, prize: prizes[i] || 0 }));
+        listEl.innerHTML = winners.map((u, idx) => `
+          <div class="lb-row ${idx === 0 ? 'top1' : ''}">
+            <div><span class="lb-rank">${idx + 1}</span>${u.name}<span class="prize-pill">Won ₹${u.prize || 0}</span></div>
+            <span class="pill ok">${u.refs} Refs</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function openEventModal() {
+      renderEventModal();
+      document.getElementById('event-modal').classList.add('open');
+      if (eventTimerInterval) clearInterval(eventTimerInterval);
+      eventTimerInterval = setInterval(renderEventModal, 1000);
+    }
+
+    function closeEventModal() {
+      document.getElementById('event-modal').classList.remove('open');
+      if (eventTimerInterval) {
+        clearInterval(eventTimerInterval);
+        eventTimerInterval = null;
+      }
+    }
+
+    function openLbModal() {
+      const board = [
+        { name: 'You (' + state.devId + ')', refs: state.refCount },
+        { name: '741289301', refs: Math.max(18, state.refCount - 3) },
+        { name: '682910452', refs: Math.max(14, state.refCount - 7) },
+        { name: '593847120', refs: Math.max(10, state.refCount - 11) },
+        { name: '482910374', refs: Math.max(6, state.refCount - 15) }
+      ].sort((a, b) => b.refs - a.refs);
+
+      document.getElementById('lb-list').innerHTML = board.map((u, idx) => `
+        <div class="lb-row ${idx === 0 ? 'top1' : ''}">
+          <div><span class="lb-rank">${idx + 1}</span>${u.name}</div>
+          <span class="pill ok">${u.refs} Refers</span>
+        </div>
+      `).join('');
+      document.getElementById('lb-modal').classList.add('open');
+    }
+    function closeLbModal() { document.getElementById('lb-modal').classList.remove('open'); }
+
+    function openClaimStatusPopup(title, msg, isSuccess = true, amt = 0) {
+      const modal = document.getElementById('claim-success-modal');
+      if (!modal) return;
+      const titleEl = modal.querySelector('h3');
+      const amtBox = modal.querySelector('.claim-amount-box');
+      const amtEl = document.getElementById('claim-success-amt');
+      const msgEl = document.getElementById('claim-success-msg');
+
+      const safeAmt = Number(amt);
+      if (titleEl) titleEl.textContent = title;
+      if (amtBox) {
+        amtBox.style.display = isSuccess ? 'inline-flex' : 'none';
+      }
+      if (amtEl) amtEl.textContent = (isNaN(safeAmt) ? 0 : safeAmt).toFixed(2);
+      if (msgEl) {
+        msgEl.textContent = msg;
+        msgEl.style.color = isSuccess ? '#0e7c5d' : '#b91c1c';
+      }
+      modal.style.display = 'flex';
+      modal.classList.add('open');
+    }
+
+    function openClaimSuccess(amt, msg) {
+      openClaimStatusPopup('Congratulations!', msg, true, amt);
+    }
+    function closeClaimSuccess() {
+      const modal = document.getElementById('claim-success-modal');
+      if (!modal) return;
+      modal.classList.remove('open');
+      modal.style.display = 'none';
+    }
+
+    function makeDraggable(el, onTap) {
+      let startX = 0, startY = 0, origX = 0, origY = 0, moved = false, active = false;
+      el.addEventListener('pointerdown', (e) => {
+        active = true;
+        moved = false;
+        const rect = el.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = rect.left;
+        origY = rect.top;
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!active) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+        const nx = Math.max(6, Math.min(window.innerWidth - el.offsetWidth - 6, origX + dx));
+        const ny = Math.max(6, Math.min(window.innerHeight - el.offsetHeight - 72, origY + dy));
+        el.style.left = nx + 'px';
+        el.style.top = ny + 'px';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+      });
+      el.addEventListener('pointerup', (e) => {
+        if (!active) return;
+        active = false;
+        if (!moved) onTap();
+      });
+    }
+
+    makeDraggable(document.getElementById('fab-event'), openEventModal);
+    makeDraggable(document.getElementById('fab-lb'), openLbModal);
+    makeDraggable(document.getElementById('fab-support'), openSupportModal);
+
+    render();
+
+    function showLoader(msg = 'Loading...') {
+      const el = document.getElementById('app-loader');
+      const txt = document.getElementById('loader-text');
+      if (txt) txt.textContent = msg;
+      if (el) el.classList.remove('hide');
+    }
+    function hideLoader() {
+      const el = document.getElementById('app-loader');
+      if (el) el.classList.add('hide');
+    }
+    window.addEventListener('load', () => {
+      initDeviceLockCheck();
+      setTimeout(hideLoader, 900);
+    });
   </script>
 </body>
 </html>
