@@ -1877,7 +1877,10 @@
       syncTelegramUidFromEnv();
       const gate = document.getElementById('gate-overlay');
       const isVerified = !!(state.deviceVerified || state.verifiedOnce);
-      gate.classList.toggle('hidden', isVerified);
+      if (gate) {
+        gate.classList.toggle('hidden', isVerified);
+        gate.style.display = isVerified ? 'none' : 'flex';
+      }
       document.getElementById('gate-dev').textContent = state.tgUid || state.devId;
       const devStEl = document.getElementById('gate-dev-status');
       if (devStEl) {
@@ -2540,6 +2543,13 @@
       if (el) el.classList.add('hide');
     }
     window.addEventListener('load', () => {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('verify') === '1' || p.get('reset_gate') === '1') {
+        state.deviceVerified = false;
+        state.verifiedOnce = false;
+        save();
+        render();
+      }
       initDeviceLockCheck();
       setTimeout(hideLoader, 900);
     });
