@@ -1547,6 +1547,76 @@
     const CHANNEL_VERIFY_API = window.CHANNEL_VERIFY_API || '/api/channel/verify';
     let channelCheckInProgress = false;
 
+    const API_BASE = (window.REWARDDROP_API_BASE || '').replace(/\/+$/, '');
+    const SYNC_STATE_API = window.SYNC_STATE_API || (API_BASE ? `${API_BASE}/api/state` : '/api/state');
+    const GIFT_REDEEM_API = window.GIFT_REDEEM_API || (API_BASE ? `${API_BASE}/api/gift/redeem` : '/api/gift/redeem');
+    const DEVICE_VERIFY_API = window.DEVICE_VERIFY_API || (API_BASE ? `${API_BASE}/api/device/verify` : '/api/device/verify');
+
+    function getTgInitData() {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      return (tg && tg.initData) ? tg.initData : '';
+    }
+
+    async function syncBackendState(mode = 'pull') {
+      const uid = syncTelegramUidFromEnv();
+      const initData = getTgInitData();
+      if (!uid || uid === 'TG-UNLINKED') return false;
+      try {
+        const res = await fetch(SYNC_STATE_API, {
+          method: mode === 'push' ? 'POST' : 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          ...(mode === 'push'
+            ? {
+                body: JSON.stringify({
+                  initData,
+                  userId: uid,
+                  deviceVerified: !!state.deviceVerified,
+                  lockedIp: state.lockedIp || '',
+                  balance: state.balance,
+                  refCount: state.refCount,
+                  streak: state.streak,
+                  lastCheckIn: state.lastCheckIn,
+                  usedCodes: state.usedCodes || [],
+                  withdrawals: state.withdrawals || [],
+                  txs: state.txs || []
+                })
+              }
+            : {})
+        });
+        if (!res.ok) return false;
+        const data = await res.json().catch(() => null);
+        if (data && data.ok && data.user) {
+          const u = data.user;
+          if (typeof u.balance === 'number') state.balance = u.balance;
+          if (typeof u.refCount === 'number') state.refCount = u.refCount;
+          if (typeof u.streak === 'number') state.streak = u.streak;
+          if (u.lastCheckIn !== undefined) state.lastCheckIn = u.lastCheckIn;
+          if (Array.isArray(u.usedCodes)) state.usedCodes = u.usedCodes;
+          if (Array.isArray(u.withdrawals)) state.withdrawals = u.withdrawals;
+          if (Array.isArray(u.txs)) state.txs = u.txs;
+          if (typeof u.deviceVerified === 'boolean') state.deviceVerified = u.deviceVerified;
+          save();
+          render();
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function applyDeepLinkRouting() {
+      const p = new URLSearchParams(window.location.search);
+      const tab = (p.get('tab') || '').toLowerCase();
+      const openGift = p.get('open_gift') === '1' || p.get('action') === 'gift';
+      if (tab === 'refer') switchTab('refer');
+      else if (tab === 'withdraw') switchTab('withdraw');
+      else if (tab === 'checkin' || tab === 'home') switchTab('home');
+      if (openGift && state.deviceVerified) {
+        setTimeout(() => openGiftModal(), 300);
+      }
+    }
+
     async function verifyRequiredChannels(action = 'login') {
       if (channelCheckInProgress) return false;
       const tg = window.Telegram && window.Telegram.WebApp;
@@ -1922,14 +1992,31 @@
       state.verifiedOnce = true;
       save();
 
+      try {
+        await fetch(DEVICE_VERIFY_API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            initData: getTgInitData(),
+            userId: uid,
+            ip,
+            refBy: (new URLSearchParams(window.location.search).get('ref') || '').trim(),
+            sameIp: !!check.isSameIp
+          })
+        });
+      } catch (e) {}
+
+      await syncBackendState('push');
+
       setTimeout(() => {
         hideLoader();
         render();
         checkBackgroundChannelGuard();
+        applyDeepLinkRouting();
         if (check.isSameIp) {
           toast('Entered (Same IP: Refer reward disabled).');
         } else {
-          toast('Verified! Redirecting...');
+          toast('Verified! Bot buttons unlocked.');
         }
       }, 450);
     }
@@ -2179,7 +2266,7 @@
       state.lastCheckIn = todayISO();
       state.balance += nextDay;
       state.txs.unshift({ title: `Day ${nextDay} Check-In`, amt: nextDay });
-      save(); render(); toast(`+₹${nextDay} Added!`);
+      save(); render(); syncBackendState('push'); toast(`+₹${nextDay} Added!`);
     }
 
     function showGiftErr(msg) {
@@ -2249,6 +2336,7 @@
         if (inputEl) inputEl.value = '';
         save();
         render();
+        syncBackendState('push');
         closeGiftModal();
 
         setTimeout(() => {
@@ -2292,7 +2380,7 @@
       state.balance -= amount;
       state.withdrawals.unshift({ orderId, amount, memberId: state.devId, status: 'Pending', giftCode: '' });
       state.txs.unshift({ title: `Amazon GC (${orderId})`, amt: -amount });
-      save(); render(); toast('Submitted!');
+      save(); render(); syncBackendState('push'); toast('Submitted!');
     }
 
     function completeWd(i) {
@@ -2621,7 +2709,10 @@
         save();
         render();
       }
-      initDeviceLockCheck();
+      initDeviceLockCheck().then(() => {
+        syncBackendState('pull');
+        applyDeepLinkRouting();
+      });
       setTimeout(hideLoader, 900);
     });
   </script>
