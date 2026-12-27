@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>RewardDrop — Playful Fintech</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -1292,17 +1293,6 @@
 
     <!-- ADMIN TAB -->
     <main id="view-system" class="view">
-      <!-- Same-IP / Fake Users Monitor -->
-      <section class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <h3 style="font-family:'Fredoka',sans-serif;font-size:18px;">Same-IP / Fake Users</h3>
-          <span class="pill err" id="adm-fake-count">0 Fake</span>
-        </div>
-        <p style="font-size:12px;color:var(--muted);margin-bottom:8px;">
-          Users are NOT blocked; same-IP referrals get ₹0 reward &amp; no refer count.
-        </p>
-        <div id="adm-fake-list"><div class="row-item"><span>No same-IP duplicates detected</span></div></div>
-      </section>
       <!-- User Search Tool -->
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -1350,7 +1340,6 @@
           <button class="btn btn-mint" onclick="startReferEvent()">Start New Event</button>
           <button class="btn btn-orange" onclick="endReferEvent(true)">End &amp; Pay Winners</button>
         </div>
-        <button class="btn btn-soft" onclick="simulateEventRefer()">+1 Test Refer (Event + Main)</button>
       </section>
 
       <section class="card">
@@ -1465,20 +1454,7 @@
     </div>
   </div>
 
-  <!-- System PIN Modal -->
-  <div class="modal-bg" id="pin-modal">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="font-family:'Fredoka',sans-serif;">System PIN (1234)</h3>
-        <button class="chip-btn" onclick="closePinModal()">✕</button>
-      </div>
-      <div class="field">
-        <input type="password" id="pin-input" class="input" placeholder="••••" />
-      </div>
-      <button class="btn btn-mint" onclick="unlockSystem()">Unlock</button>
-    </div>
-  </div>
-
+  <!-- Admin access is authenticated by Telegram WebApp initData on the Worker. -->
   <!-- Contact Support Modal -->
   <div class="modal-bg" id="support-modal">
     <div class="modal-card" style="text-align:center;">
@@ -1538,7 +1514,7 @@
 
   <script>
     const KEY = 'rewarddrop_design2_v4';
-    const todayISO = () => new Date().toISOString().slice(0, 10);
+    const todayISO = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const v = Object.fromEntries(p.map(x => [x.type, x.value])); return `${v.year}-${v.month}-${v.day}`; };
     const dayGap = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
 
     // Backend route: implement this endpoint in your Worker/API. It must verify Telegram initData
@@ -1654,8 +1630,8 @@
       tgJoined: true,
       channelUrl: 'https://t.me/confirmloots',
       perRefer: 2,
-      balance: 148,
-      refCount: 24,
+      balance: 0,
+      refCount: 0,
       streak: 3,
       lastCheckIn: null,
       codes: { WELCOME5: { amount: 5, maxUsers: 50, claimed: 0 } },
@@ -1665,9 +1641,9 @@
       selectedWithdraw: 20,
       systemUnlocked: false,
       referEvent: {
-        active: true,
+        active: false,
         startTime: Date.now(),
-        endTime: Date.now() + (2 * 24 * 60 * 60 * 1000),
+        endTime: Date.now(),
         days: 2,
         prizes: [50, 30, 20, 10, 5],
         eventRefs: 4,
@@ -2596,6 +2572,228 @@
         if (!moved) onTap();
       });
     }
+
+    // ================= REWARDDROP LIVE BACKEND INTEGRATION =================
+    const API_BASE = 'https://rewarddrop-api.materoit99.workers.dev';
+    const DEVICE_KEY = 'rewarddrop_device_fingerprint_v1';
+    const tgApp = window.Telegram && window.Telegram.WebApp;
+    let liveGiftCodes = [], liveAdminWithdrawals = [], liveMainBoard = [], liveEventBoard = [], liveEvent = null;
+    let liveAdminUser = null;
+
+    function getInitData() { return tgApp && tgApp.initData ? tgApp.initData : ''; }
+    if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
+    syncTelegramUidFromEnv = function() {
+      const signedUser = tgApp && tgApp.initDataUnsafe && tgApp.initDataUnsafe.user;
+      const uid = signedUser && signedUser.id ? String(signedUser.id) : '';
+      if (uid) { state.tgUid = uid; state.devId = uid; }
+      applyAdminVisibility();
+      return uid;
+    };
+    function getFingerprint() {
+      let fp = localStorage.getItem(DEVICE_KEY);
+      if (!fp) {
+        const seed = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('rd-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+        fp = 'rd-' + seed + '-' + (navigator.userAgent || '').slice(0,80);
+        localStorage.setItem(DEVICE_KEY, fp.slice(0,240));
+        fp = localStorage.getItem(DEVICE_KEY);
+      }
+      return fp;
+    }
+    async function api(path, payload = {}) {
+      const initData = getInitData();
+      if (!initData) throw new Error('OPEN_FROM_TELEGRAM');
+      const res = await fetch(API_BASE + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ ...payload, initData, userId: (tgApp && tgApp.initDataUnsafe && tgApp.initDataUnsafe.user && String(tgApp.initDataUnsafe.user.id)) || '' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok !== true) {
+        const err = new Error(data.error || 'REQUEST_FAILED');
+        err.messageText = data.message || data.error || 'Request failed';
+        err.data = data; throw err;
+      }
+      return data;
+    }
+    function showLiveError(e) {
+      const messages = {
+        OPEN_FROM_TELEGRAM: 'Please open RewardDrop from the Telegram bot.',
+        INVALID_INIT_DATA: 'Telegram verification expired. Close and reopen the Mini App.',
+        CHANNEL_REQUIRED: 'Please join both required Telegram channels first.',
+        DEVICE_NOT_VERIFIED: 'Complete device verification first.',
+        ACCOUNT_LOCKED: 'Your account is locked. Contact support.',
+        ALREADY_CLAIMED: 'Today’s Daily Check-in is already claimed.',
+        INVALID_CODE: 'Enter a valid Gift Code.', EXPIRED_CODE: 'This Gift Code is invalid or expired.',
+        ALREADY_REDEEMED: e.messageText || 'You have already redeemed this Gift Code.',
+        LIMIT_REACHED: 'This Gift Code has reached its maximum redemption limit.',
+        INSUFFICIENT_BALANCE: 'Insufficient wallet balance.',
+        WITHDRAWALS_DISABLED: 'Withdrawals are temporarily disabled.',
+        CHECKIN_DISABLED: 'Daily Check-in is temporarily disabled.'
+      };
+      toast(messages[e.message] || e.messageText || 'Something went wrong. Please try again.', true);
+    }
+    function mapChannels(data) {
+      const arr = data && (data.channels || data.membership || []);
+      return REQUIRED_CHANNELS.map(name => {
+        const x = Array.isArray(arr) ? arr.find(v => String(v.channel || '').toLowerCase() === name.toLowerCase()) : null;
+        return { channel: name, joined: !!(x && x.joined) };
+      });
+    }
+    verifyRequiredChannels = async function(action = 'manual') {
+      if (channelCheckInProgress) return false;
+      if (!getInitData()) { showChannelGuard(); toast('Open this app from Telegram to verify.', true); return false; }
+      channelCheckInProgress = true;
+      try {
+        const result = await api('/api/channel/verify', { action });
+        const statuses = mapChannels(result);
+        updateMissingChannelButtons(statuses);
+        const ok = result.allJoined === true && statuses.every(x => x.joined);
+        state.botVerifiedChannel = ok; state.tgJoined = ok; save();
+        if (ok) hideChannelGuard(); else showChannelGuard();
+        return ok;
+      } catch (e) {
+        updateMissingChannelButtons(mapChannels(e.data || {}));
+        showChannelGuard(); showLiveError(e); return false;
+      } finally { channelCheckInProgress = false; }
+    };
+    initDeviceLockCheck = async function() {
+      const uid = syncTelegramUidFromEnv();
+      const gate = document.getElementById('gate-overlay');
+      if (!uid || !getInitData()) {
+        state.deviceVerified = false; state.verifiedOnce = false; render();
+        if (gate) gate.style.display = 'flex';
+        const desc = document.getElementById('gate-desc');
+        if (desc) desc.textContent = 'Please open RewardDrop using the Telegram bot button. Browser link alone cannot verify your account.';
+        hideLoader(); return;
+      }
+      try {
+        const ch = await api('/api/channel/verify', { action: 'startup' });
+        const states = mapChannels(ch); updateMissingChannelButtons(states);
+        if (!ch.allJoined) { state.deviceVerified = false; render(); showChannelGuard(); hideLoader(); return; }
+        const status = await api('/api/device/status');
+        state.deviceVerified = !!status.deviceVerified;
+        state.verifiedOnce = state.deviceVerified;
+        state.tgUid = uid; state.devId = uid; state.botVerifiedChannel = true; state.tgJoined = true;
+        save(); render();
+        if (state.deviceVerified) await loadLiveData();
+        else { const d=document.getElementById('gate-desc'); if(d) d.textContent='Both channels verified. Complete the one-time device verification to continue.'; }
+      } catch (e) { state.deviceVerified = false; state.verifiedOnce = false; render(); showLiveError(e); }
+      hideLoader();
+    };
+    verifyDeviceAndEnter = async function() {
+      showLoader('Verifying Telegram account & device...');
+      try {
+        const ch = await api('/api/channel/verify', { action: 'device_verify' });
+        if (!ch.allJoined) { updateMissingChannelButtons(mapChannels(ch)); showChannelGuard(); throw new Error('CHANNEL_REQUIRED'); }
+        const result = await api('/api/device/verify', { fingerprint: getFingerprint() });
+        state.deviceVerified = !!result.deviceVerified; state.verifiedOnce = state.deviceVerified;
+        state.tgUid = syncTelegramUidFromEnv(); state.devId = state.tgUid;
+        state.botVerifiedChannel = true; state.tgJoined = true; save(); render();
+        await loadLiveData(); toast(result.duplicateDevice ? 'Verified. Referral reward eligibility may be restricted.' : 'Device verified successfully!');
+      } catch (e) { showLiveError(e); }
+      hideLoader();
+    };
+    checkBackgroundChannelGuard = async function() {
+      if (!state.deviceVerified) return;
+      const ok = await verifyRequiredChannels('background');
+      if (!ok) showChannelGuard();
+    };
+    recheckChannelMembership = async function() {
+      showLoader('Checking both Telegram channels...');
+      const ok = await verifyRequiredChannels('manual_recheck');
+      hideLoader();
+      if (ok) { hideChannelGuard(); render(); toast('Both channels verified.'); }
+    };
+    openGuardChannel = function() { window.open('https://t.me/confirmloots', '_blank'); };
+
+    async function loadLiveData() {
+      if (!state.deviceVerified) return;
+      try {
+        const [wallet, withdrawals, refs, main, event] = await Promise.all([
+          api('/api/wallet'), api('/api/withdrawals'), api('/api/referrals'),
+          api('/api/leaderboard', { type: 'main' }), api('/api/leaderboard', { type: 'event' })
+        ]);
+        state.balance = Number(wallet.wallet && wallet.wallet.balance || 0);
+        state.txs = (wallet.transactions || []).map(t => ({ title: t.description || t.type, amt: Number(t.amount || 0) }));
+        state.withdrawals = (withdrawals.withdrawals || []).map(w => ({ orderId:w.withdrawal_id, amount:Number(w.amount), memberId:state.tgUid, status:String(w.status).toLowerCase()==='completed'?'Complete':(String(w.status).toLowerCase()==='processing'?'Processing':'Pending'), giftCode:w.gift_card_code || '' }));
+        state.refCount = Number(refs.count || 0); state.perRefer = 2;
+        liveMainBoard = main.leaderboard || []; liveEventBoard = event.leaderboard || [];
+        render();
+        if (isAdminUser()) await loadAdminDashboard();
+      } catch (e) { showLiveError(e); }
+    }
+    async function loadAdminDashboard() {
+      if (!isAdminUser()) return;
+      try {
+        const d = await api('/admin/dashboard');
+        liveGiftCodes = d.giftCodes || []; liveAdminWithdrawals = (d.withdrawals || []).filter(w => ['pending','processing'].includes(String(w.status).toLowerCase()));
+        liveEvent = d.event || null; liveMainBoard = d.mainLeaderboard || liveMainBoard;
+        liveEventBoard = d.eventLeaderboard || liveEventBoard;
+        if (d.settings) { state.perRefer = Number(d.settings.referral_reward || 2); state.channelUrl = 'https://t.me/confirmloots'; }
+        render();
+      } catch (e) { showLiveError(e); }
+    }
+    const baseRender = render;
+    render = function() {
+      baseRender();
+      const codesBox = document.getElementById('adm-code-list');
+      if (codesBox && isAdminUser()) codesBox.innerHTML = liveGiftCodes.length ? liveGiftCodes.map(c => `<div class="code-row"><div class="code-meta"><strong>${c.code}</strong><small>+₹${c.reward_amount} • Claimed: ${c.current_redemptions}/${c.max_redemptions}</small></div><div class="code-actions"><span class="pill ${c.is_active?'ok':'wait'}">${c.is_active?'Active':'Disabled'}</span>${c.is_active?`<button class="trash-btn" onclick="disableLiveCode('${c.code}')">Disable</button>`:''}</div></div>`).join('') : '<div class="row-item"><span>No gift codes created</span></div>';
+      const wdBox = document.getElementById('adm-wd-list');
+      if (wdBox && isAdminUser()) wdBox.innerHTML = liveAdminWithdrawals.length ? liveAdminWithdrawals.map(w => `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:7px;"><div><strong>₹${w.amount}</strong> • ${w.telegram_id}<br><span class="order-id-small">${w.withdrawal_id}</span> <span class="pill wait">${w.status}</span></div><input id="gc-${w.withdrawal_id}" class="input" placeholder="Amazon Gift Card code" value="${w.gift_card_code||''}"><div style="display:flex;gap:7px;">${w.status==='pending'?`<button class="btn btn-soft" onclick="markLiveProcessing('${w.withdrawal_id}')">Processing</button>`:''}<button class="btn btn-mint" onclick="completeLiveWithdrawal('${w.withdrawal_id}')">Complete</button></div></div>`).join('') : '<div class="row-item"><span>No pending withdrawals</span></div>';
+      const st = document.getElementById('adm-ev-status');
+      if (st && isAdminUser()) { st.textContent = liveEvent ? liveEvent.status : 'Inactive'; st.className = 'pill ' + (liveEvent && liveEvent.status==='active'?'ok':'wait'); }
+    };
+    claimCheckIn = async function() {
+      if (!(await verifyRequiredChannels('checkin'))) return;
+      showLoader('Claiming daily reward...');
+      try { const d=await api('/api/checkin'); state.balance=Number(d.wallet.balance); state.streak=Number(d.streak); state.lastCheckIn=todayISO(); state.txs.unshift({title:`Day ${d.streak} Daily Check-in`,amt:Number(d.reward)}); save(); render(); toast(`+₹${d.reward} Daily Bonus added!`); }
+      catch(e){ showLiveError(e); } finally { hideLoader(); }
+    };
+    redeemGift = async function() {
+      if (!(await verifyRequiredChannels('gift_code_claim'))) return;
+      const input=document.getElementById('gift-input'), code=(input?.value||'').trim().toUpperCase(); clearGiftErr();
+      if(!code){showGiftErr('Enter a Gift Code.');return;}
+      showLoader('Redeeming Gift Code...');
+      try { const d=await api('/api/gift/redeem',{code}); state.balance=Number(d.wallet.balance); state.txs.unshift({title:`Gift Code ${d.code}`,amt:Number(d.reward)}); if(input)input.value=''; save(); render(); closeGiftModal(); openClaimSuccess(d.reward,`Gift Code ${d.code} redeemed. ₹${Number(d.reward).toFixed(2)} added to your wallet.`); }
+      catch(e){ const m=e.messageText||e.message; showGiftErr(m); } finally { hideLoader(); }
+    };
+    submitWithdraw = async function() {
+      if (!(await verifyRequiredChannels('withdrawal'))) return;
+      const amount=Number(state.selectedWithdraw); showLoader('Submitting withdrawal request...');
+      try { const d=await api('/api/withdraw',{amount}); toast(`Withdrawal request submitted: ${d.withdrawalId}`); await loadLiveData(); }
+      catch(e){ showLiveError(e); } finally { hideLoader(); }
+    };
+    copyRef = function(){ const uid=syncTelegramUidFromEnv(); if(!uid)return toast('Open from Telegram first.',true); copyText(`https://t.me/RewardDrop1bot?start=${uid}`,'Referral link copied!'); };
+    shareTelegram = function(){ const uid=syncTelegramUidFromEnv(); if(!uid)return; const u=encodeURIComponent(`https://t.me/RewardDrop1bot?start=${uid}`); window.open(`https://t.me/share/url?url=${u}`,'_blank'); };
+
+    // Admin controls use signed Telegram initData; no client-side PIN.
+    openSystem = async function(){ if(!isAdminUser())return toast('Admin access denied.',true); showLoader('Authenticating admin...'); try{await loadAdminDashboard();switchTab('system');}catch(e){showLiveError(e);}finally{hideLoader();} };
+    unlockSystem = function(){ openSystem(); };
+    closePinModal = function(){};
+    lockSystem = function(){ state.systemUnlocked=false; switchTab('home'); };
+    addCode = async function(){
+      const code=document.getElementById('adm-code').value.trim().toUpperCase(), amount=Number(document.getElementById('adm-amt').value), limit=Number(document.getElementById('adm-limit').value);
+      if(!code||amount<=0||limit<1)return toast('Enter valid code, reward and limit.',true);
+      showLoader('Creating Gift Code...'); try{await api('/admin/gift/create',{code,amount,limit});document.getElementById('adm-code').value='';document.getElementById('adm-amt').value='';document.getElementById('adm-limit').value='';await loadAdminDashboard();toast('Gift Code created.');}catch(e){showLiveError(e);}finally{hideLoader();}
+    };
+    disableLiveCode = async function(code){try{await api('/admin/gift/disable',{code});await loadAdminDashboard();toast('Gift Code disabled.');}catch(e){showLiveError(e);}};
+    startReferEvent = async function(){
+      const days=Math.max(1,Number(document.getElementById('adm-ev-days').value)||1), prizes=[1,2,3,4,5].map(i=>Number(document.getElementById('adm-ev-p'+i).value)||0);
+      showLoader('Starting referral event...');try{await api('/admin/event/start',{days,prizes});await loadAdminDashboard();toast('Referral event started.');}catch(e){showLiveError(e);}finally{hideLoader();}
+    };
+    endReferEvent = async function(){ if(!liveEvent)return toast('No event found.',true); if(!confirm('End this event and pay the Top 5 winners now?'))return; showLoader('Paying Top 5 winners...');try{await api('/admin/event/pay',{eventId:liveEvent.id});await loadAdminDashboard();toast('Event ended and winner payouts processed.');}catch(e){showLiveError(e);}finally{hideLoader();} };
+    simulateEventRefer = function(){ toast('Test referral is disabled in live mode.',true); };
+    saveSettings = async function(){ const reward=Number(document.getElementById('adm-per-ref').value)||2; showLoader('Saving settings...');try{await api('/admin/settings',{settings:{referral_reward:reward}});await loadAdminDashboard();toast('Settings saved.');}catch(e){showLiveError(e);}finally{hideLoader();} };
+    searchUser = async function(){ const q=document.getElementById('adm-search-id').value.trim(); if(!q)return toast('Enter Telegram ID.',true); showLoader('Searching user...');try{const d=await api('/admin/user/search',{telegram_id:q});liveAdminUser=d.user;const box=document.getElementById('adm-user-result');if(!d.user){box.innerHTML='<div class="row-item">User not found.</div>';return;}const u=d.user;box.innerHTML=`<div class="row-item" style="flex-direction:column;align-items:stretch;gap:8px;"><strong>${u.first_name||u.telegram_id} • ${u.telegram_id}</strong><span>Balance: ₹${Number(u.balance||0).toFixed(2)} | Verified: ${u.device_verified?'Yes':'No'} | Locked: ${u.is_locked?'Yes':'No'}</span><div style="display:flex;gap:6px;"><input id="adm-adjust-amount" type="number" class="input" placeholder="+/- Amount"><button class="btn btn-mint" onclick="adjustLiveUser('${u.telegram_id}')">Adjust</button><button class="btn btn-soft" onclick="toggleLiveLock('${u.telegram_id}',${u.is_locked?0:1})">${u.is_locked?'Unlock':'Lock'}</button></div></div>`;}catch(e){showLiveError(e);}finally{hideLoader();} };
+    adjustLiveUser = async function(uid){const amount=Number(document.getElementById('adm-adjust-amount').value);if(!amount)return toast('Enter positive or negative amount.',true);try{await api('/admin/user/adjust',{telegram_id:uid,amount});await searchUser();toast('Wallet updated.');}catch(e){showLiveError(e);}};
+    toggleLiveLock = async function(uid,locked){try{await api('/admin/user/lock',{telegram_id:uid,locked:!!locked});await searchUser();toast(locked?'User locked.':'User unlocked.');}catch(e){showLiveError(e);}};
+    markLiveProcessing = async function(id){try{await api('/admin/withdrawal/processing',{withdrawalId:id});await loadAdminDashboard();toast('Withdrawal marked Processing.');}catch(e){showLiveError(e);}};
+    completeLiveWithdrawal = async function(id){const code=(document.getElementById('gc-'+id)?.value||'').trim();if(!code)return toast('Enter Amazon Gift Card code.',true);try{await api('/admin/withdrawal/complete',{withdrawalId:id,giftCardCode:code});await loadAdminDashboard();toast('Withdrawal completed.');}catch(e){showLiveError(e);}};
+    completeWd = function(){ toast('Use the live withdrawal controls in Admin panel.',true); };
+    decideWd = function(){ toast('Reject is disabled for RewardDrop withdrawals.',true); };
+    deleteCode = function(code){ disableLiveCode(code); };
+    openLbModal = async function(){ showLoader('Loading referral leaderboard...');try{const d=await api('/api/leaderboard',{type:'main'});liveMainBoard=d.leaderboard||[];document.getElementById('lb-list').innerHTML=liveMainBoard.length?liveMainBoard.map(u=>`<div class="lb-row ${u.rank===1?'top1':''}"><div><span class="lb-rank">${u.rank}</span>${u.name}</div><span class="pill ok">${u.referrals} Refers</span></div>`).join(''):'<div class="row-item">No verified referrals yet.</div>';document.getElementById('lb-modal').classList.add('open');}catch(e){showLiveError(e);}finally{hideLoader();} };
+    openEventModal = async function(){ showLoader('Loading event leaderboard...');try{const d=await api('/api/leaderboard',{type:'event'});liveEventBoard=d.leaderboard||[];const evd=isAdminUser()?await api('/admin/event/status'):null;liveEvent=evd?.event||liveEvent;const timer=document.getElementById('event-countdown');const label=document.querySelector('#event-timer-ui span');if(label)label.textContent='Referral Event Leaderboard';if(timer)timer.textContent=liveEvent?.status|| (liveEventBoard.length?'Live referrals':'No event data');document.getElementById('event-lb-list').innerHTML=liveEventBoard.length?liveEventBoard.map(u=>`<div class="lb-row ${u.rank===1?'top1':''}"><div><span class="lb-rank">${u.rank}</span>${u.name}<span class="prize-pill">${u.rank<=5?'Top 5':'No Prize'}</span></div><span class="pill ok">${u.referrals} Refs</span></div>`).join(''):'<div class="row-item">No event referrals yet.</div>';document.getElementById('event-modal').classList.add('open');}catch(e){showLiveError(e);}finally{hideLoader();} };
+    // End live integration
 
     makeDraggable(document.getElementById('fab-event'), openEventModal);
     makeDraggable(document.getElementById('fab-lb'), openLbModal);
