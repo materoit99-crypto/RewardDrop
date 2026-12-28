@@ -1183,7 +1183,7 @@
         </svg>
 
         <div class="hero-label">Current Balance</div>
-        <div class="hero-val">₹<span id="ui-balance">148.00</span></div>
+        <div class="hero-val">₹<span id="ui-balance">0.00</span></div>
         <div class="hero-min">Min. Withdrawal: ₹20</div>
       </section>
 
@@ -2602,34 +2602,50 @@
     async function api(path, payload = {}) {
       const initData = getInitData();
       if (!initData) throw new Error('OPEN_FROM_TELEGRAM');
-      const res = await fetch(API_BASE + path, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
-        body: JSON.stringify({ ...payload, initData, userId: (tgApp && tgApp.initDataUnsafe && tgApp.initDataUnsafe.user && String(tgApp.initDataUnsafe.user.id)) || '' })
-      });
-      const data = await res.json().catch(() => ({}));
+      let res;
+      try {
+        res = await fetch(API_BASE + path, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+          body: JSON.stringify({ ...payload, initData, userId: (tgApp && tgApp.initDataUnsafe && tgApp.initDataUnsafe.user && String(tgApp.initDataUnsafe.user.id)) || '' })
+        });
+      } catch (_) {
+        const err = new Error('NETWORK_ERROR');
+        err.messageText = 'Network connection failed while contacting RewardDrop server.';
+        err.apiPath = path; throw err;
+      }
+      const raw = await res.text();
+      let data = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
       if (!res.ok || data.ok !== true) {
-        const err = new Error(data.error || 'REQUEST_FAILED');
-        err.messageText = data.message || data.error || 'Request failed';
-        err.data = data; throw err;
+        const err = new Error(data.error || ('HTTP_' + res.status));
+        err.messageText = data.message || data.error || ('Server returned HTTP ' + res.status + ' for ' + path);
+        err.data = data; err.status = res.status; err.apiPath = path; throw err;
       }
       return data;
     }
     function showLiveError(e) {
       const messages = {
         OPEN_FROM_TELEGRAM: 'Please open RewardDrop from the Telegram bot.',
-        INVALID_INIT_DATA: 'Telegram verification expired. Close and reopen the Mini App.',
+        INVALID_INIT_DATA: 'Telegram session expired. Close and reopen RewardDrop from Telegram.',
+        UID_MISMATCH: 'Telegram account mismatch. Reopen the app from your own bot chat.',
         CHANNEL_REQUIRED: 'Please join both required Telegram channels first.',
-        DEVICE_NOT_VERIFIED: 'Complete device verification first.',
+        DEVICE_NOT_VERIFIED: 'Complete the one-time device verification first.',
+        INVALID_DEVICE: 'Device verification data is invalid. Please try again.',
         ACCOUNT_LOCKED: 'Your account is locked. Contact support.',
+        FORBIDDEN: 'You do not have permission to perform this action.',
+        NOT_VERIFIED: 'Please complete account verification first.',
+        RATE_LIMITED: 'Too many attempts. Please wait a minute and try again.',
         ALREADY_CLAIMED: 'Today’s Daily Check-in is already claimed.',
         INVALID_CODE: 'Enter a valid Gift Code.', EXPIRED_CODE: 'This Gift Code is invalid or expired.',
         ALREADY_REDEEMED: e.messageText || 'You have already redeemed this Gift Code.',
         LIMIT_REACHED: 'This Gift Code has reached its maximum redemption limit.',
         INSUFFICIENT_BALANCE: 'Insufficient wallet balance.',
         WITHDRAWALS_DISABLED: 'Withdrawals are temporarily disabled.',
-        CHECKIN_DISABLED: 'Daily Check-in is temporarily disabled.'
+        CHECKIN_DISABLED: 'Daily Check-in is temporarily disabled.',
+        NETWORK_ERROR: 'Could not reach RewardDrop server. Check your internet and retry.'
       };
-      toast(messages[e.message] || e.messageText || 'Something went wrong. Please try again.', true);
+      const detail = messages[e.message] || e.messageText || ('Request failed' + (e.status ? ' (HTTP ' + e.status + ')' : '') + (e.apiPath ? ' at ' + e.apiPath : '.'));
+      toast(detail, true);
     }
     function mapChannels(data) {
       const arr = data && (data.channels || data.membership || []);
@@ -2659,38 +2675,88 @@
       const uid = syncTelegramUidFromEnv();
       const gate = document.getElementById('gate-overlay');
       if (!uid || !getInitData()) {
-        state.deviceVerified = false; state.verifiedOnce = false; render();
+        state.deviceVerified = false; state.verifiedOnce = false;
+        render();
         if (gate) gate.style.display = 'flex';
         const desc = document.getElementById('gate-desc');
-        if (desc) desc.textContent = 'Please open RewardDrop using the Telegram bot button. Browser link alone cannot verify your account.';
+        if (desc) desc.textContent = 'Please open RewardDrop using the Telegram bot Web App button. A normal browser link cannot authenticate your Telegram account.';
         hideLoader(); return;
       }
+
+      showLoader('Checking your saved RewardDrop verification...');
       try {
-        const ch = await api('/api/channel/verify', { action: 'startup' });
-        const states = mapChannels(ch); updateMissingChannelButtons(states);
-        if (!ch.allJoined) { state.deviceVerified = false; render(); showChannelGuard(); hideLoader(); return; }
+        // D1 is the source of truth. A verified device must not be asked to verify again.
         const status = await api('/api/device/status');
         state.deviceVerified = !!status.deviceVerified;
         state.verifiedOnce = state.deviceVerified;
-        state.tgUid = uid; state.devId = uid; state.botVerifiedChannel = true; state.tgJoined = true;
+        state.tgUid = uid; state.devId = uid;
         save(); render();
-        if (state.deviceVerified) await loadLiveData();
-        else { const d=document.getElementById('gate-desc'); if(d) d.textContent='Both channels verified. Complete the one-time device verification to continue.'; }
-      } catch (e) { state.deviceVerified = false; state.verifiedOnce = false; render(); showLiveError(e); }
-      hideLoader();
+
+        if (status.locked) {
+          state.deviceVerified = false; state.verifiedOnce = false;
+          render();
+          const desc = document.getElementById('gate-desc');
+          if (desc) desc.textContent = 'Your RewardDrop account is restricted. Please contact support.';
+          hideLoader(); return;
+        }
+
+        // Channel membership is checked separately. Leaving a channel must not erase
+        // the one-time device verification stored in D1.
+        const ch = await api('/api/channel/verify', { action: 'startup' });
+        const states = mapChannels(ch);
+        updateMissingChannelButtons(states);
+        state.botVerifiedChannel = ch.allJoined === true;
+        state.tgJoined = state.botVerifiedChannel;
+        save();
+
+        if (!state.botVerifiedChannel) {
+          render(); showChannelGuard(); hideLoader(); return;
+        }
+        hideChannelGuard();
+
+        if (state.deviceVerified) {
+          if (gate) gate.style.display = 'none';
+          render();
+          await loadLiveData();
+        } else {
+          render();
+          const d = document.getElementById('gate-desc');
+          if (d) d.textContent = 'Both channels verified. Complete the one-time device verification to continue.';
+        }
+      } catch (e) {
+        // Do not turn a temporary API/network error into a fresh device-verification request.
+        if (state.deviceVerified || state.verifiedOnce) {
+          state.deviceVerified = true; state.verifiedOnce = true;
+          render();
+        } else {
+          render();
+          const d = document.getElementById('gate-desc');
+          if (d) d.textContent = 'Could not check your saved verification right now. Please retry; you do not need to register again.';
+        }
+        showLiveError(e);
+      } finally { hideLoader(); }
     };
     verifyDeviceAndEnter = async function() {
       showLoader('Verifying Telegram account & device...');
       try {
         const ch = await api('/api/channel/verify', { action: 'device_verify' });
-        if (!ch.allJoined) { updateMissingChannelButtons(mapChannels(ch)); showChannelGuard(); throw new Error('CHANNEL_REQUIRED'); }
+        if (!ch.allJoined) {
+          updateMissingChannelButtons(mapChannels(ch)); showChannelGuard();
+          throw new Error('CHANNEL_REQUIRED');
+        }
         const result = await api('/api/device/verify', { fingerprint: getFingerprint() });
-        state.deviceVerified = !!result.deviceVerified; state.verifiedOnce = state.deviceVerified;
+        // Read the saved value back from D1. This makes future visits skip the gate.
+        const status = await api('/api/device/status');
+        state.deviceVerified = !!status.deviceVerified;
+        state.verifiedOnce = state.deviceVerified;
         state.tgUid = syncTelegramUidFromEnv(); state.devId = state.tgUid;
-        state.botVerifiedChannel = true; state.tgJoined = true; save(); render();
-        await loadLiveData(); toast(result.duplicateDevice ? 'Verified. Referral reward eligibility may be restricted.' : 'Device verified successfully!');
+        state.botVerifiedChannel = true; state.tgJoined = true;
+        save(); render();
+        if (!state.deviceVerified) throw new Error('DEVICE_NOT_VERIFIED');
+        await loadLiveData();
+        toast(result.alreadyVerified ? 'Your device was already verified.' : (result.duplicateDevice ? 'Verified. Referral reward eligibility may be restricted.' : 'Device verified successfully!'));
       } catch (e) { showLiveError(e); }
-      hideLoader();
+      finally { hideLoader(); }
     };
     checkBackgroundChannelGuard = async function() {
       if (!state.deviceVerified) return;
@@ -2707,19 +2773,33 @@
 
     async function loadLiveData() {
       if (!state.deviceVerified) return;
+      // Wallet is fetched first and independently so a leaderboard/history failure
+      // cannot leave a stale demo balance on screen.
       try {
-        const [wallet, withdrawals, refs, main, event] = await Promise.all([
-          api('/api/wallet'), api('/api/withdrawals'), api('/api/referrals'),
-          api('/api/leaderboard', { type: 'main' }), api('/api/leaderboard', { type: 'event' })
-        ]);
+        const wallet = await api('/api/wallet');
         state.balance = Number(wallet.wallet && wallet.wallet.balance || 0);
         state.txs = (wallet.transactions || []).map(t => ({ title: t.description || t.type, amt: Number(t.amount || 0) }));
-        state.withdrawals = (withdrawals.withdrawals || []).map(w => ({ orderId:w.withdrawal_id, amount:Number(w.amount), memberId:state.tgUid, status:String(w.status).toLowerCase()==='completed'?'Complete':(String(w.status).toLowerCase()==='processing'?'Processing':'Pending'), giftCode:w.gift_card_code || '' }));
-        state.refCount = Number(refs.count || 0); state.perRefer = 2;
-        liveMainBoard = main.leaderboard || []; liveEventBoard = event.leaderboard || [];
-        render();
-        if (isAdminUser()) await loadAdminDashboard();
-      } catch (e) { showLiveError(e); }
+        save(); render();
+      } catch (e) {
+        showLiveError(e);
+        return;
+      }
+
+      const jobs = await Promise.allSettled([
+        api('/api/withdrawals'), api('/api/referrals'),
+        api('/api/leaderboard', { type: 'main' }), api('/api/leaderboard', { type: 'event' })
+      ]);
+      if (jobs[0].status === 'fulfilled') {
+        state.withdrawals = (jobs[0].value.withdrawals || []).map(w => ({ orderId:w.withdrawal_id, amount:Number(w.amount), memberId:state.tgUid, status:String(w.status).toLowerCase()==='completed'?'Complete':(String(w.status).toLowerCase()==='processing'?'Processing':'Pending'), giftCode:w.gift_card_code || '' }));
+      } else showLiveError(jobs[0].reason);
+      if (jobs[1].status === 'fulfilled') {
+        state.refCount = Number(jobs[1].value.count || 0);
+        state.perRefer = 2;
+      } else showLiveError(jobs[1].reason);
+      if (jobs[2].status === 'fulfilled') liveMainBoard = jobs[2].value.leaderboard || [];
+      if (jobs[3].status === 'fulfilled') liveEventBoard = jobs[3].value.leaderboard || [];
+      render();
+      if (isAdminUser()) await loadAdminDashboard();
     }
     async function loadAdminDashboard() {
       if (!isAdminUser()) return;
@@ -2812,15 +2892,10 @@
       if (el) el.classList.add('hide');
     }
     window.addEventListener('load', () => {
-      const p = new URLSearchParams(window.location.search);
-      if (p.get('verify') === '1' || p.get('reset_gate') === '1') {
-        state.deviceVerified = false;
-        state.verifiedOnce = false;
-        save();
-        render();
-      }
+      // Device verification is stored in D1. Do not reset it from URL parameters
+      // or localStorage; always ask the Worker for the authoritative status.
       initDeviceLockCheck();
-      setTimeout(hideLoader, 900);
+      setTimeout(hideLoader, 1200);
     });
   </script>
 </body>
